@@ -37,6 +37,8 @@ missing or unexpected, or if the updater would refuse a signature. Then it write
 2. Homebrew: `packaging/homebrew/stamp.py <version> <sha256 of the dmg>`, then push the cask to the tap.
 3. AUR: `packaging/aur/stamp.py --version <version> --assets <folder of downloads>`, then push the
    `wm-pass-bin` folder to `ssh://aur@aur.archlinux.org/wm-pass-bin.git`.
+4. Google Play: the run's `play-bundle` artifact holds `app-release.aab`, signed with the upload key.
+   Upload it to a new release on a Play track. It is not one of the release's downloads.
 
 ## Signing
 
