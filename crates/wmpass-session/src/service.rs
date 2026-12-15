@@ -2505,11 +2505,17 @@ impl Service {
                     a.user_verified,
                     now,
                 )?;
-                let id = match a.id {
+                // A KeePass entry holds one passkey, so a second one gets an item of its own.
+                let one_each = matches!(session.remote.as_ref().map(|r| &r.account), Some(crate::remote::Account::Kdbx(_)));
+                let target = match a.id {
                     Some(id) => {
-                        session.entry(&id)?;
-                        id
+                        let full = session.entry(&id)?.login().is_some_and(|l| !l.passkeys.v.is_empty());
+                        (!(one_each && full)).then_some(id)
                     }
+                    None => None,
+                };
+                let id = match target {
+                    Some(id) => id,
                     None => {
                         let at = session.vault.tick(now);
                         let mut entry = Entry {

@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use wmpass_core::backend::{Backend, KdbxBackend};
 use wmpass_core::clock::Hlc;
+use wmpass_core::model::Folder;
 use wmpass_core::vault::Vault;
 use wmpass_core::{Error, Result};
 
@@ -35,11 +36,18 @@ impl Account {
 pub(crate) struct Remote {
     pub account: Account,
     seen: BTreeMap<String, Hlc>,
+    /// Folders as the mirror last showed them, for accounts that keep their own.
+    folders: Option<BTreeMap<String, (String, Option<String>)>>,
+}
+
+/// What of a folder an account keeps.
+fn folder_shape(folder: &Folder) -> (String, Option<String>) {
+    (folder.name.v.clone(), folder.parent.v.clone())
 }
 
 impl Remote {
     pub fn new(account: Account) -> Self {
-        Self { account, seen: BTreeMap::new() }
+        Self { account, seen: BTreeMap::new(), folders: None }
     }
 
     /// Makes the mirror show what the account holds.
@@ -54,10 +62,23 @@ impl Remote {
             vault.doc.entries.insert(entry.id.clone(), entry);
         }
         self.seen = seen;
+        self.folders = self.account.backend().folders(now_ms).map(|folders| {
+            vault.doc.folders = folders.iter().map(|f| (f.id.clone(), f.clone())).collect();
+            folders.iter().map(|f| (f.id.clone(), folder_shape(f))).collect()
+        });
     }
 
     /// Passes what changed in the mirror on to the account.
     pub fn collect(&mut self, vault: &mut Vault, now_ms: u64) -> Result<()> {
+        if let Some(shown) = &self.folders {
+            let changed: Vec<Folder> =
+                vault.doc.folders.values().filter(|f| shown.get(&f.id) != Some(&folder_shape(f))).cloned().collect();
+            let removed: Vec<String> = shown.keys().filter(|id| !vault.doc.folders.contains_key(*id)).cloned().collect();
+            if !changed.is_empty() || !removed.is_empty() {
+                self.account.backend().sync_folders(&changed, &removed)?;
+            }
+            self.folders = Some(vault.doc.folders.values().map(|f| (f.id.clone(), folder_shape(f))).collect());
+        }
         let mut gone: Vec<String> = self.seen.keys().filter(|id| !vault.doc.entries.contains_key(*id)).cloned().collect();
         let mut renamed = Vec::new();
         for entry in vault.doc.entries.values() {

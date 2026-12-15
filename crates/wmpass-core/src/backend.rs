@@ -3,7 +3,7 @@
 
 use crate::clock::Hlc;
 use crate::io::kdbx::{Credentials, InPlace};
-use crate::model::{Entry, Id};
+use crate::model::{Entry, Folder, Id};
 use crate::vault::Vault;
 use crate::{Result, Secret};
 
@@ -30,6 +30,15 @@ pub trait Backend: std::fmt::Debug {
     fn remove(&mut self, id: &str, now_ms: u64) -> Result<()>;
     /// Bytes to store. Write them atomically.
     fn save(&mut self) -> Result<Vec<u8>>;
+    /// The account's folders, when it keeps them itself. `None` leaves folders to the app.
+    fn folders(&self, _now_ms: u64) -> Option<Vec<Folder>> {
+        None
+    }
+    /// Makes the account's folders match: `changed` made, renamed or moved, `removed` gone.
+    /// Call it before passing on entries, so an entry can go into a new folder.
+    fn sync_folders(&mut self, _changed: &[Folder], _removed: &[String]) -> Result<()> {
+        Ok(())
+    }
 }
 
 impl Backend for Vault {
@@ -131,6 +140,18 @@ impl Backend for KdbxBackend {
 
     fn remove(&mut self, id: &str, _now_ms: u64) -> Result<()> {
         self.database.remove(id)
+    }
+
+    /// KeePass groups, which WM Pass shows as folders.
+    fn folders(&self, now_ms: u64) -> Option<Vec<Folder>> {
+        Some(self.database.folders(Hlc {
+            ms: now_ms,
+            ..Hlc::default()
+        }))
+    }
+
+    fn sync_folders(&mut self, changed: &[Folder], removed: &[String]) -> Result<()> {
+        self.database.sync_folders(changed, removed)
     }
 
     fn save(&mut self) -> Result<Vec<u8>> {

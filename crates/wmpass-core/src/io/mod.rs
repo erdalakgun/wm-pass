@@ -607,6 +607,8 @@ mod tests;
 #[cfg(test)]
 mod tests_kdbx;
 #[cfg(test)]
+mod tests_kdbx_groups;
+#[cfg(test)]
 mod tests_kdbx_yubikey;
 #[cfg(test)]
 mod tests_more;

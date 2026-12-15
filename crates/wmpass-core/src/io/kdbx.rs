@@ -15,6 +15,8 @@
 
 use std::collections::HashMap;
 
+use base64::Engine;
+use base64::engine::general_purpose::{STANDARD as BASE64, URL_SAFE_NO_PAD};
 use keepass::config::{DatabaseConfig, DatabaseVersion, KdfConfig};
 use keepass::db::{GroupId, GroupRef, Times, Value, fields as kp};
 use keepass::error::{DatabaseKeyError, DatabaseOpenError};
@@ -23,7 +25,7 @@ use sha2::{Digest, Sha256};
 
 use super::{Imported, ImportedEntry, base_entry};
 use crate::clock::Hlc;
-use crate::model::{Entry, Kind, Login, Lww, Revision, SiteMatcher};
+use crate::model::{Entry, Folder, Kind, Login, Lww, Passkey, Revision, SiteMatcher};
 use crate::otp::{OtpAlgorithm, OtpConfig, OtpKind, base32_decode, base32_encode};
 use crate::{Error, Result, Secret};
 
@@ -601,6 +603,121 @@ fn referenced(database: &Database, token: &str) -> Option<String> {
     Some(found.get(field(wanted)?).unwrap_or_default().to_owned())
 }
 
+/// KeePassXC and KeePassDX keep a passkey in fields like `KPEX_PASSKEY_CREDENTIAL_ID`, one
+/// passkey to an entry. Older KeePassXC versions kept the user name in `KPXC_PASSKEY_USERNAME`.
+const PASSKEY_PREFIXES: [&str; 2] = ["KPEX_PASSKEY_", "KPXC_PASSKEY_"];
+
+/// Whether a field is part of a stored passkey.
+fn is_passkey_field(name: &str) -> bool {
+    PASSKEY_PREFIXES
+        .iter()
+        .any(|prefix| name.starts_with(prefix))
+}
+
+/// Base64 in any of its forms, as unpadded base64url.
+fn as_base64url(text: &str) -> Option<String> {
+    let trimmed = text.trim().trim_end_matches('=');
+    let url_safe = trimmed.replace('+', "-").replace('/', "_");
+    let bytes = URL_SAFE_NO_PAD.decode(url_safe).ok()?;
+    Some(URL_SAFE_NO_PAD.encode(bytes))
+}
+
+/// The passkey an entry's fields hold. `Ok(None)` when there is none, an error saying why
+/// when one is there but cannot be used, and then its fields are kept as they are.
+fn passkey_from_fields(
+    read: &dyn Fn(&str) -> Option<String>,
+) -> std::result::Result<Option<Passkey>, &'static str> {
+    use p256::ecdsa::SigningKey;
+    use p256::pkcs8::DecodePrivateKey;
+    let field = |name: &str| {
+        PASSKEY_PREFIXES
+            .iter()
+            .find_map(|prefix| read(&format!("{prefix}{name}")))
+            .filter(|value| !value.trim().is_empty())
+    };
+    let (pem, credential_id) = match (field("PRIVATE_KEY_PEM"), field("CREDENTIAL_ID")) {
+        (None, None) => return Ok(None),
+        (Some(pem), Some(id)) => (pem, id),
+        _ => return Err("is missing its private key or credential id"),
+    };
+    let body: String = pem
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.starts_with("-----"))
+        .collect();
+    let der = zeroize::Zeroizing::new(
+        BASE64
+            .decode(body)
+            .map_err(|_| "has a private key that cannot be read")?,
+    );
+    // Only ES256 can sign here. KeePassXC can also make EdDSA and RS256 passkeys.
+    SigningKey::from_pkcs8_der(&der)
+        .map_err(|_| "uses a key type WM Pass cannot sign with (only ES256)")?;
+    let credential_id =
+        as_base64url(&credential_id).ok_or("has a credential id that cannot be read")?;
+    let user_handle = match field("USER_HANDLE") {
+        Some(handle) => as_base64url(&handle).ok_or("has a user handle that cannot be read")?,
+        None => String::new(),
+    };
+    let rp_id = field("RELYING_PARTY").unwrap_or_default();
+    Ok(Some(Passkey {
+        credential_id,
+        rp_name: rp_id.clone(),
+        rp_id,
+        user_handle,
+        user_name: field("USERNAME").unwrap_or_default(),
+        private_key: Secret::new(URL_SAFE_NO_PAD.encode(&*der)),
+        algorithm: -7,
+        counter: 0,
+        created_ms: 0,
+    }))
+}
+
+/// Whether two passkeys are the same credential with the same key and user.
+fn same_passkey(a: Option<&Passkey>, b: Option<&Passkey>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(a), Some(b)) => {
+            a.credential_id == b.credential_id
+                && a.rp_id == b.rp_id
+                && a.user_handle == b.user_handle
+                && a.user_name == b.user_name
+                && a.private_key.expose() == b.private_key.expose()
+        }
+        _ => false,
+    }
+}
+
+/// Writes a passkey as KeePassXC does, in place of any the entry had. A KeePass entry holds
+/// one passkey.
+fn set_passkey(target: &mut keepass::db::Entry, passkey: Option<&Passkey>) -> Result<()> {
+    target.fields.retain(|name, _| !is_passkey_field(name));
+    let Some(passkey) = passkey else {
+        return Ok(());
+    };
+    let der = zeroize::Zeroizing::new(
+        URL_SAFE_NO_PAD
+            .decode(passkey.private_key.expose())
+            .map_err(|_| Error::Encoding)?,
+    );
+    let encoded = zeroize::Zeroizing::new(BASE64.encode(&*der));
+    let mut pem = String::from("-----BEGIN PRIVATE KEY-----\n");
+    for line in encoded.as_bytes().chunks(64) {
+        pem.push_str(std::str::from_utf8(line).map_err(|_| Error::Encoding)?);
+        pem.push('\n');
+    }
+    pem.push_str("-----END PRIVATE KEY-----");
+    target.set_unprotected("KPEX_PASSKEY_CREDENTIAL_ID", passkey.credential_id.as_str());
+    target.set_protected("KPEX_PASSKEY_PRIVATE_KEY_PEM", pem);
+    target.set_unprotected("KPEX_PASSKEY_RELYING_PARTY", passkey.rp_id.as_str());
+    target.set_unprotected("KPEX_PASSKEY_USERNAME", passkey.user_name.as_str());
+    target.set_protected("KPEX_PASSKEY_USER_HANDLE", passkey.user_handle.as_str());
+    // WM Pass signs with the backup flags set: its passkeys sync with the vault.
+    target.set_unprotected("KPEX_PASSKEY_FLAG_BE", "1");
+    target.set_unprotected("KPEX_PASSKEY_FLAG_BS", "1");
+    Ok(())
+}
+
 /// KeePass 1 keeps its own settings in hidden entries like this one.
 fn is_meta_stream(entry: &keepass::db::Entry) -> bool {
     entry.get(kp::TITLE) == Some("Meta-Info")
@@ -633,18 +750,30 @@ fn walk(
             matchers.push(crate::matching::matcher_from_address(&url));
         }
         let (otp, used) = otp_from_fields(&read, &title, &mut out.skipped);
+        let passkey = match passkey_from_fields(&read) {
+            Ok(found) => found,
+            Err(why) => {
+                out.skipped.push(format!(
+                    "the passkey in \"{title}\" {why}, so its fields were kept as they are"
+                ));
+                None
+            }
+        };
+        let passkey_read = passkey.is_some();
         entry.kind = Kind::Login(Login {
             site_matchers: Lww::new(matchers, at),
             username: Lww::new(get(kp::USERNAME), at),
             password: Lww::new(Secret::from(get(kp::PASSWORD)), at),
             otp: Lww::new(otp, at),
+            passkeys: Lww::new(passkey.into_iter().collect(), at),
             ..Login::default()
         });
         entry.common.tags = Lww::new(item.tags.clone(), at);
         let mut custom = Vec::new();
         for (name, value) in &item.fields {
             let read_as_code = used.contains(&name.as_str());
-            if !STANDARD.contains(&name.as_str()) && !read_as_code {
+            let read_as_passkey = passkey_read && is_passkey_field(name);
+            if !STANDARD.contains(&name.as_str()) && !read_as_code && !read_as_passkey {
                 custom.push((
                     name.clone(),
                     resolve(database, value.get(), 0),
@@ -810,6 +939,7 @@ pub fn export_in_folders(entries: &[(&Entry, String)], password: &str) -> Result
                     target.set_unprotected(kp::URL, url);
                 }
                 set_otp(&mut target, login.otp.v.as_ref());
+                set_passkey(&mut target, login.passkeys.v.first())?;
             }
             other => {
                 for (name, value, hidden) in super::export::kind_fields(other) {
@@ -944,6 +1074,12 @@ fn same_database(back: &Database, mine: &Database) -> bool {
         })
 }
 
+/// A group's id as a folder id: 32 hex digits, the form WM Pass gives its own ids. So a
+/// folder made in the app becomes a group under the same id, and needs no renaming.
+fn folder_id(id: GroupId) -> String {
+    id.uuid().simple().to_string()
+}
+
 /// Opens a `.kdbx` in place. Edits go back into the same database, so everything
 /// WM Pass does not model (groups, icons, auto-type, custom data, field references,
 /// other fields) is kept.
@@ -985,6 +1121,7 @@ struct Shown {
     url: String,
     notes: String,
     otp: Option<OtpConfig>,
+    passkey: Option<Passkey>,
 }
 
 impl InPlace {
@@ -1076,6 +1213,136 @@ impl InPlace {
         out
     }
 
+    /// Groups outside the recycle bin as (group, parent, name), each after its parent. The
+    /// root is the top level, not a group of its own, so it is left out and is no parent.
+    fn live_groups(&self) -> Vec<(GroupId, Option<GroupId>, String)> {
+        let root = self.database.root().id();
+        let bin = self.database.recycle_bin().map(|group| group.id());
+        let mut out = Vec::new();
+        let mut next = vec![root];
+        while let Some(id) = next.pop() {
+            let Some(group) = self.database.group(id) else {
+                continue;
+            };
+            let parent = (id != root).then_some(id);
+            for child in group.groups() {
+                if Some(child.id()) == bin {
+                    continue;
+                }
+                out.push((child.id(), parent, child.name.clone()));
+                next.push(child.id());
+            }
+        }
+        out
+    }
+
+    /// The live group a folder id names.
+    fn find_group(&self, folder: &str) -> Option<GroupId> {
+        self.live_groups()
+            .into_iter()
+            .map(|(id, _, _)| id)
+            .find(|id| folder_id(*id) == folder)
+    }
+
+    /// Every group outside the recycle bin, as a folder.
+    pub fn folders(&self, at: Hlc) -> Vec<Folder> {
+        self.live_groups()
+            .into_iter()
+            .map(|(id, parent, name)| Folder {
+                id: folder_id(id),
+                name: Lww::new(name, at),
+                parent: Lww::new(parent.map(folder_id), at),
+            })
+            .collect()
+    }
+
+    /// Makes the groups match: each of `folders` made, renamed or moved, and each of `removed`
+    /// deleted as KeePass deletes one, into the recycle bin with what it holds. A folder whose
+    /// parent is gone goes to the top level.
+    pub fn sync_folders(&mut self, folders: &[Folder], removed: &[String]) -> Result<()> {
+        let mut pending: Vec<&Folder> = folders.iter().collect();
+        while !pending.is_empty() {
+            let waiting: Vec<&str> = pending.iter().map(|f| f.id.as_str()).collect();
+            // A folder waits for a parent that is still to be made.
+            let (mut ready, mut later): (Vec<&Folder>, Vec<&Folder>) =
+                pending.into_iter().partition(|folder| {
+                    folder.parent.v.as_deref().is_none_or(|parent| {
+                        !waiting.contains(&parent) || self.find_group(parent).is_some()
+                    })
+                });
+            if ready.is_empty() {
+                // Parents that wait on each other: the first goes to the top level.
+                ready = later.drain(..1).collect();
+            }
+            for folder in ready {
+                self.put_folder(folder, removed)?;
+            }
+            pending = later;
+        }
+        for id in removed {
+            if let Some(group) = self.find_group(id) {
+                self.remove_group(group)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn put_folder(&mut self, folder: &Folder, removed: &[String]) -> Result<()> {
+        let root = self.database.root().id();
+        let parent = folder
+            .parent
+            .v
+            .as_deref()
+            .filter(|parent| !removed.iter().any(|r| r == parent))
+            .and_then(|parent| self.find_group(parent))
+            .unwrap_or(root);
+        let Some(id) = self.find_group(&folder.id) else {
+            let uuid = uuid::Uuid::parse_str(&folder.id)
+                .map_err(|_| Error::Invalid("a folder id must be 32 hex digits".into()))?;
+            let mut under = self.database.group_mut(parent).ok_or(Error::Integrity)?;
+            let mut group = under
+                .add_group_with_id(GroupId::from_uuid(uuid))
+                .map_err(|_| Error::Invalid("that folder id is taken".into()))?;
+            group.name.clone_from(&folder.name.v);
+            return Ok(());
+        };
+        let current_parent = self
+            .database
+            .group(id)
+            .and_then(|group| group.parent().map(|p| p.id()));
+        let mut group = self.database.group_mut(id).ok_or(Error::Integrity)?;
+        if group.name != folder.name.v {
+            group.name.clone_from(&folder.name.v);
+            group.times.last_modification = Some(Times::now());
+        }
+        if current_parent != Some(parent) {
+            group
+                .track_changes()
+                .move_to(parent)
+                .map_err(|_| Error::Invalid("a folder cannot go inside itself".into()))?;
+        }
+        Ok(())
+    }
+
+    fn remove_group(&mut self, group: GroupId) -> Result<()> {
+        if self.database.meta.recyclebin_enabled != Some(false) {
+            let bin = self.recycle_bin();
+            let mut target = self.database.group_mut(group).ok_or(Error::Integrity)?;
+            target
+                .track_changes()
+                .move_to(bin)
+                .map_err(|_| Error::Integrity)?;
+            self.database.meta.recyclebin_changed = Some(Times::now());
+            return Ok(());
+        }
+        self.database
+            .group_mut(group)
+            .ok_or(Error::Integrity)?
+            .track_changes()
+            .remove()
+            .map_err(|_| Error::Integrity)
+    }
+
     fn find_id(&self, id: &str) -> Option<keepass::db::EntryId> {
         self.database
             .iter_all_entries()
@@ -1095,6 +1362,7 @@ impl InPlace {
             notes: get(kp::NOTES),
             title,
             otp,
+            passkey: passkey_from_fields(&read).ok().flatten(),
         }
     }
 
@@ -1125,6 +1393,7 @@ impl InPlace {
     pub fn entries(&self, at: Hlc) -> Vec<Entry> {
         let live: std::collections::HashSet<String> =
             self.list().into_iter().map(|item| item.id).collect();
+        let root = self.database.root().id();
         self.database
             .iter_all_entries()
             .filter(|item| live.contains(&item.id().uuid().to_string()))
@@ -1142,9 +1411,12 @@ impl InPlace {
                     username: Lww::new(shown.username, at),
                     password: Lww::new(Secret::from(shown.password), at),
                     otp: Lww::new(shown.otp, at),
+                    passkeys: Lww::new(shown.passkey.into_iter().collect(), at),
                     ..Login::default()
                 });
                 entry.common.tags = Lww::new(item.tags.clone(), at);
+                let parent = item.parent().id();
+                entry.common.folder = Lww::new((parent != root).then(|| folder_id(parent)), at);
                 entry
             })
             .collect()
@@ -1165,12 +1437,28 @@ impl InPlace {
             url: first_url(login).unwrap_or_default().to_owned(),
             notes: entry.common.notes.v.expose().to_owned(),
             otp: login.otp.v.clone(),
+            passkey: login.passkeys.v.first().cloned(),
         };
         let tags = entry.common.tags.v.clone();
         let existing = self.find_id(&entry.id);
-        let (current, current_tags) = match existing.and_then(|id| self.database.entry(id)) {
-            Some(item) => (Some(self.shown(&item)), item.tags.clone()),
-            None => (None, Vec::new()),
+        let (current, current_tags, current_group) =
+            match existing.and_then(|id| self.database.entry(id)) {
+                Some(item) => (
+                    Some(self.shown(&item)),
+                    item.tags.clone(),
+                    Some(item.parent().id()),
+                ),
+                None => (None, Vec::new(), None),
+            };
+        // A folder this file has no group for leaves the entry where it is.
+        let root = self.database.root().id();
+        let wanted_group = match entry.common.folder.v.as_deref() {
+            None => Some(root),
+            Some(folder) => self.find_group(folder),
+        };
+        let move_to = match (current_group, wanted_group) {
+            (Some(now), Some(wanted)) if now != wanted => Some(wanted),
+            _ => None,
         };
         let mut changes: Vec<(&'static str, String, bool)> = Vec::new();
         let mut change = |name, new: &String, old: Option<&String>, protected| {
@@ -1200,7 +1488,12 @@ impl InPlace {
             _ => true,
         };
         let tags_changed = existing.is_some() && tags != current_tags;
-        let apply = |target: &mut keepass::db::Entry| {
+        let passkey_changed = !same_passkey(
+            old.and_then(|c| c.passkey.as_ref()),
+            wanted.passkey.as_ref(),
+        );
+        let mut written = Ok(());
+        let mut apply = |target: &mut keepass::db::Entry| {
             for (name, value, protected) in &changes {
                 let value = if *protected {
                     Value::protected(value.clone())
@@ -1215,22 +1508,34 @@ impl InPlace {
             if tags_changed || existing.is_none() {
                 target.tags.clone_from(&tags);
             }
+            if passkey_changed {
+                written = set_passkey(target, wanted.passkey.as_ref());
+            }
             target.times.last_modification = Some(Times::now());
         };
         match existing {
             Some(id) => {
-                if changes.is_empty() && !otp_changed && !tags_changed {
-                    return Ok(id.uuid().to_string());
-                }
+                let edited = !changes.is_empty() || otp_changed || tags_changed || passkey_changed;
                 let mut target = self.database.entry_mut(id).ok_or(Error::Integrity)?;
-                target.edit_tracking(|tracked| apply(tracked));
+                if edited {
+                    target.edit_tracking(|tracked| apply(tracked));
+                }
+                // A move, as KeePass makes it: no history version, the place it came from kept.
+                if let Some(group) = move_to {
+                    target.move_to(group).map_err(|_| Error::Integrity)?;
+                    target.times.location_changed = Some(Times::now());
+                }
+                written?;
                 Ok(id.uuid().to_string())
             }
             None => {
-                let mut root = self.database.root_mut();
-                let mut target = root.add_entry();
+                let group = wanted_group.unwrap_or(root);
+                let mut parent = self.database.group_mut(group).ok_or(Error::Integrity)?;
+                let mut target = parent.add_entry();
                 apply(&mut target);
-                Ok(target.id().uuid().to_string())
+                let id = target.id();
+                written?;
+                Ok(id.uuid().to_string())
             }
         }
     }

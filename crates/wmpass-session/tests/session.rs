@@ -365,6 +365,58 @@ fn a_keepass_file_opens_through_a_mirror_and_saves_back() {
     assert!(s.call("remote.save", Call { handle, ..Call::default() }).is_err());
 }
 
+#[test]
+fn keepass_groups_are_folders_through_the_mirror() {
+    let mut s = Service::new(9);
+    let handle = new_vault(&mut s);
+    let id = login(&mut s, handle);
+    let work = json_of(&call(&mut s, "folder.add", handle, json!({"name": "Work"})))["id"].as_str().unwrap().to_owned();
+    call(&mut s, "entry.common", handle, json!({"id": id, "folder": work}));
+    let exported = secret_call(&mut s, "export.file", handle, json!({"format": "kdbx"}), b"kdbx-pass");
+    let file = exported.blobs[0].clone();
+
+    let open = |s: &mut Service, file: &[u8], now_ms| {
+        let blobs: [&[u8]; 1] = [file];
+        let opened = s
+            .call("kdbx.open", Call { args: r#"{"name":"Work"}"#, secret: b"kdbx-pass", blobs: &blobs, now_ms, ..Call::default() })
+            .unwrap();
+        json_of(&opened)["handle"].as_u64().unwrap()
+    };
+    let mirror = open(&mut s, &file, 2000);
+    let folders = json_of(&call(&mut s, "folder.list", mirror, json!({})));
+    assert_eq!(folders.as_array().unwrap().len(), 1);
+    assert_eq!(folders[0]["name"], "Work");
+    let group = folders[0]["id"].as_str().unwrap().to_owned();
+    let mail = json_of(&call(&mut s, "entry.list", mirror, json!({})))[0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(json_of(&call(&mut s, "entry.get", mirror, json!({"id": mail})))["folder"], group.as_str());
+
+    // A new folder, a rename and a move, saved back as groups.
+    let new = json_of(&call(&mut s, "folder.add", mirror, json!({"name": "Personal", "parent": group})))["id"].as_str().unwrap().to_owned();
+    call(&mut s, "folder.rename", mirror, json!({"id": group, "name": "Job"}));
+    call(&mut s, "entry.common", mirror, json!({"id": mail, "folder": new}));
+    let saved = call(&mut s, "remote.save", mirror, json!({})).blobs[0].clone();
+
+    let again = open(&mut s, &saved, 3000);
+    let folders = json_of(&call(&mut s, "folder.list", again, json!({})));
+    let mut names: Vec<&str> = folders.as_array().unwrap().iter().map(|f| f["name"].as_str().unwrap()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["Job", "Personal"]);
+    let personal = folders.as_array().unwrap().iter().find(|f| f["name"] == "Personal").unwrap();
+    assert_eq!(personal["id"], new.as_str());
+    assert_eq!(personal["parent"], group.as_str());
+    let mail = json_of(&call(&mut s, "entry.list", again, json!({})))[0]["id"].as_str().unwrap().to_owned();
+    assert_eq!(json_of(&call(&mut s, "entry.get", again, json!({"id": mail})))["folder"], new.as_str());
+
+    // Removing a folder moves its items to the top level and the group to the recycle bin.
+    call(&mut s, "folder.remove", again, json!({"id": new}));
+    let saved = call(&mut s, "remote.save", again, json!({})).blobs[0].clone();
+    let last = open(&mut s, &saved, 4000);
+    let folders = json_of(&call(&mut s, "folder.list", last, json!({})));
+    assert_eq!(folders.as_array().unwrap().len(), 1);
+    let mail = json_of(&call(&mut s, "entry.list", last, json!({})))[0]["id"].as_str().unwrap().to_owned();
+    assert!(json_of(&call(&mut s, "entry.get", last, json!({"id": mail})))["folder"].is_null());
+}
+
 #[cfg(feature = "net")]
 #[test]
 fn proxynova_cannot_be_asked_about_someone_else() {

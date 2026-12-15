@@ -52,6 +52,8 @@ cbc = "0.2.1"
 pbkdf2 = { version = "0.13.0", default-features = false, features = ["hmac"] }
 aes-gcm = { version = "0.11.1", default-features = false, features = ["aes", "alloc"] }
 flate2 = "1.1.10"
+# KeePass group ids, to make a group under the id the app gave its folder.
+uuid = "1"
 
 # The Argon2 crate `keepass` itself uses, needed to name its KDF settings.
 argon2_for_keepass = { package = "rust-argon2", version = "3" }
