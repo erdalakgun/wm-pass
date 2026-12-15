@@ -6,6 +6,7 @@
 pub enum Setting {
     Theme,
     Icons,
+    Motion,
     LockAfter,
     ClipSeconds,
     RevealSeconds,
@@ -35,7 +36,7 @@ pub enum Look {
 
 /// The groups, in order.
 pub const GROUPS: [(&str, &[Setting]); 5] = [
-    ("Look", &[Setting::Theme, Setting::Icons]),
+    ("Look", &[Setting::Theme, Setting::Icons, Setting::Motion]),
     ("Security", &[Setting::LockAfter, Setting::ClipSeconds, Setting::RevealSeconds, Setting::Shelf, Setting::Password]),
     ("Vault", &[Setting::VaultName, Setting::TrashDays, Setting::HistoryLimit, Setting::SyncSettings]),
     ("Health", &[Setting::SkipLocal]),
@@ -64,6 +65,7 @@ impl Setting {
         match self {
             Self::Theme => "Theme",
             Self::Icons => "Nerd Font icons",
+            Self::Motion => "Animations",
             Self::LockAfter => "Lock after",
             Self::ClipSeconds => "Clear the clipboard after",
             Self::RevealSeconds => "Hide a shown secret after",
@@ -83,7 +85,7 @@ impl Setting {
 
     pub fn look(self) -> Look {
         match self {
-            Self::Icons | Self::Shelf | Self::SyncSettings | Self::SkipLocal => Look::Toggle,
+            Self::Icons | Self::Motion | Self::Shelf | Self::SyncSettings | Self::SkipLocal => Look::Toggle,
             Self::Theme | Self::LockAfter | Self::ClipSeconds | Self::RevealSeconds | Self::TrashDays | Self::HistoryLimit => Look::Steps,
             Self::Password | Self::VaultName | Self::Import | Self::Export | Self::AddDevice | Self::IntoApp => Look::Action,
         }
@@ -92,8 +94,9 @@ impl Setting {
     /// A sentence or two on what it does.
     pub fn about(self) -> &'static str {
         match self {
-            Self::Theme => "The colours the terminal app is drawn in. Plain uses none, for terminals that show them badly.",
+            Self::Theme => "The colors the terminal app is drawn in. Enter lists them all and shows each one as you move. No color is for terminals that show colors badly.",
             Self::Icons => "Icons from a Nerd Font for kinds, tabs and the sidebar. Turn it off if they show as boxes: the terminal's font has none.",
+            Self::Motion => "Pages, popups and messages fade in. Turn it off if they stutter, as over a slow connection. This stays on this computer.",
             Self::LockAfter => "The vault locks after this long without a key press, and everything shown is cleared from the screen.",
             Self::ClipSeconds => "A copied password or code is wiped from the clipboard after this long, unless something else was copied since.",
             Self::RevealSeconds => "A password or other secret shown with r is hidden again after this long.",
@@ -165,7 +168,7 @@ mod tests {
         assert_eq!(step(&LOCK_MINUTES, 7, false), 5);
         assert_eq!(minutes(120), "2 h");
         assert_eq!(seconds(90), "90 s");
-        assert_eq!(heading_before(2), Some("Security"));
+        assert_eq!(heading_before(3), Some("Security"));
         assert_eq!(all().len(), GROUPS.iter().map(|g| g.1.len()).sum::<usize>());
     }
 }

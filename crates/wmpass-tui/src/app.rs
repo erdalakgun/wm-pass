@@ -19,6 +19,7 @@ use crate::settings::{self, Look, Setting};
 use crate::draw::Hit;
 use crate::input::Input;
 use crate::link::{LinkUi, Role, Stage};
+use crate::motion::Motion;
 use crate::store::{self, Prefs};
 use crate::theme::Theme;
 use crate::vault::{HEALTH_GROUPS, Line, Pane, Tab, VaultUi};
@@ -126,6 +127,7 @@ pub enum Command {
     Attach,
     Shelf,
     Theme,
+    Motion,
     Icons,
     SyncSettings,
     SkipLocal,
@@ -152,7 +154,7 @@ pub enum Command {
 const SYNCED: [&str; 5] = ["tui_theme", "tui_icons", "reveal_seconds", "health_ignored", "health_skip_local"];
 
 /// Every palette command, with its words and key.
-pub const COMMANDS: [(Command, &str, &str); 44] = [
+pub const COMMANDS: [(Command, &str, &str); 45] = [
     (Command::New, "New item", "n"),
     (Command::Edit, "Edit item", "e"),
     (Command::CopyPassword, "Copy password", "c"),
@@ -178,8 +180,9 @@ pub const COMMANDS: [(Command, &str, &str); 44] = [
     (Command::Import, "Import from another app", ""),
     (Command::Export, "Export", ""),
     (Command::Shelf, "Open or close the hidden shelf", ""),
-    (Command::Theme, "Next theme", "ctrl+t"),
+    (Command::Theme, "Theme", "ctrl+t"),
     (Command::Icons, "Nerd Font icons on or off", ""),
+    (Command::Motion, "Animations on or off", ""),
     (Command::SyncSettings, "Sync settings with the vault on or off", ""),
     (Command::SkipLocal, "Leave local addresses out of Health or not", ""),
     (Command::AddDevice, "Add a new device: send this vault to it", ""),
@@ -252,7 +255,10 @@ enum EditorDo {
 /// Something drawn over the screen.
 #[derive(Debug)]
 pub enum Overlay {
-    Help,
+    Help { scroll: u16 },
+    /// Every theme, each shown on the whole screen as it is moved to. The saved one comes back
+    /// unless another is kept.
+    Themes { at: usize },
     Palette { input: Input, at: usize },
     Confirm { title: String, body: String, act: Act, danger: bool },
     Prompt { title: String, hint: String, input: Input, secret: bool, then: PromptFor },
@@ -265,6 +271,25 @@ pub enum Overlay {
     Restore(Box<crate::restore::RestoreUi>),
     /// A Wi-Fi network's code, for another phone's camera.
     WifiCode { ssid: String, qr: crate::join::Qr },
+}
+
+impl Overlay {
+    /// Which one it is, as a number: two of a kind look alike to what animates them.
+    pub fn kind(&self) -> u8 {
+        match self {
+            Self::Help { .. } => 1,
+            Self::Themes { .. } => 2,
+            Self::Palette { .. } => 3,
+            Self::Confirm { .. } => 4,
+            Self::Prompt { .. } => 5,
+            Self::Pick { .. } => 6,
+            Self::Editor(_) => 7,
+            Self::Import(_) => 8,
+            Self::Link(_) => 9,
+            Self::Restore(_) => 10,
+            Self::WifiCode { .. } => 11,
+        }
+    }
 }
 
 fn plural_items(n: usize) -> String {
@@ -321,6 +346,7 @@ pub struct App {
     last_click: Option<(Position, Instant)>,
     /// Whether the last QR code drawn used big cells, for flipping its size.
     pub link_drew_big: bool,
+    pub motion: Motion,
 }
 
 impl App {
@@ -350,6 +376,7 @@ impl App {
             overlay_from: None,
             last_click: None,
             link_drew_big: false,
+            motion: Motion::default(),
         }
     }
 
@@ -367,8 +394,8 @@ impl App {
     #[cfg(test)]
     pub fn over(engine: Box<engine::Engine>) -> Self {
         Self {
-            prefs: Prefs::default(),
-            theme: crate::theme::NIGHT,
+            prefs: Prefs { motion: false, ..Prefs::default() },
+            theme: crate::theme::NIGHT.ready(true),
             clip: Clip::none(),
             screen: Screen::Vault(Box::new(VaultUi::new(engine))),
             overlay: None,
@@ -380,6 +407,7 @@ impl App {
             overlay_from: None,
             last_click: None,
             link_drew_big: false,
+            motion: Motion::default(),
         }
     }
 
@@ -418,7 +446,8 @@ impl App {
                 dirty = true;
                 continue;
             }
-            if event::poll(Duration::from_millis(250))? {
+            let wait = if self.motion.running() { 16 } else { 250 };
+            if event::poll(Duration::from_millis(wait))? {
                 match event::read()? {
                     // Windows reports releases too; only presses do anything.
                     Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -444,7 +473,7 @@ impl App {
                 }
                 dirty = true;
             }
-            dirty |= self.tick();
+            dirty |= self.tick() || self.motion.running();
         }
         self.clip.clear_now();
         if let Screen::Vault(_) = self.screen {
@@ -631,6 +660,9 @@ impl App {
     /// Locks, back to the door.
     pub fn lock(&mut self, why: &str) {
         self.clip.clear_now();
+        if matches!(self.overlay, Some(Overlay::Themes { .. })) {
+            self.saved_theme();
+        }
         self.overlay = None;
         let door = Door::new(None, &self.prefs.recent);
         if let Screen::Vault(ui) = std::mem::replace(&mut self.screen, Screen::Door(Box::new(door))) {
@@ -1209,12 +1241,8 @@ impl App {
                 }
             }
             Command::Theme => {
-                self.theme = self.theme.next();
-                self.prefs.theme = self.theme.name.to_owned();
-                self.prefs.save();
-                self.push_setting("tui_theme");
-                let name = self.theme.name;
-                self.say(Level::Info, format!("Theme: {name}"));
+                let at = crate::theme::ALL.iter().position(|t| t.name == self.theme.name).unwrap_or(0);
+                self.overlay = Some(Overlay::Themes { at });
             }
             Command::Icons => {
                 self.theme.g.nerd = !self.theme.g.nerd;
@@ -1227,6 +1255,11 @@ impl App {
                     "Plain icons"
                 };
                 self.say(Level::Info, text);
+            }
+            Command::Motion => {
+                self.prefs.motion = !self.prefs.motion;
+                self.prefs.save();
+                self.say(Level::Info, if self.prefs.motion { "Animations on" } else { "Animations off" });
             }
             Command::SyncSettings => {
                 self.prefs.sync_settings = !self.prefs.sync_settings;
@@ -1303,7 +1336,7 @@ impl App {
                 }
                 self.prompt("Change the vault password", "First, the password it opens with now", true, PromptFor::CurrentPassword);
             }
-            Command::Help => self.overlay = Some(Overlay::Help),
+            Command::Help => self.overlay = Some(Overlay::Help { scroll: 0 }),
             Command::Lock => self.lock("Locked"),
             Command::IntoApp => {
                 if ui.engine.app_folder().is_some() {
@@ -1649,7 +1682,38 @@ impl App {
         let Some(mut overlay) = self.overlay.take() else { return };
         let mut save = false;
         let keep = match &mut overlay {
-            Overlay::Help => !matches!(key.code, KeyCode::Esc | KeyCode::Char('?' | 'q') | KeyCode::Enter),
+            Overlay::Help { scroll } => match key.code {
+                // Drawing holds it to what there is to scroll.
+                KeyCode::Down | KeyCode::Char('j') => {
+                    *scroll = scroll.saturating_add(1);
+                    true
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    *scroll = scroll.saturating_sub(1);
+                    true
+                }
+                _ => !matches!(key.code, KeyCode::Esc | KeyCode::Char('?' | 'q') | KeyCode::Enter),
+            },
+            Overlay::Themes { at } => {
+                let last = crate::theme::ALL.len() - 1;
+                match key.code {
+                    KeyCode::Enter => {
+                        self.keep_theme();
+                        return;
+                    }
+                    KeyCode::Esc | KeyCode::Char('q') => {
+                        self.saved_theme();
+                        return;
+                    }
+                    KeyCode::Down | KeyCode::Char('j') => *at = (*at + 1).min(last),
+                    KeyCode::Up | KeyCode::Char('k') => *at = at.saturating_sub(1),
+                    KeyCode::Home | KeyCode::Char('g') => *at = 0,
+                    KeyCode::End | KeyCode::Char('G') => *at = last,
+                    _ => {}
+                }
+                self.theme = self.theme.to(crate::theme::ALL[*at]);
+                true
+            }
             Overlay::Palette { input, at } => match key.code {
                 KeyCode::Esc => false,
                 KeyCode::Down => {
@@ -2286,13 +2350,8 @@ impl App {
         let Screen::Vault(ui) = &mut self.screen else { return };
         match setting {
             Setting::Theme => {
-                let at = crate::theme::ALL.iter().position(|t| t.name == self.theme.name).unwrap_or(0);
-                let len = crate::theme::ALL.len();
-                let next = crate::theme::ALL[if up { (at + 1) % len } else { (at + len - 1) % len }];
-                self.theme = Theme { g: self.theme.g, ..next };
-                self.prefs.theme = self.theme.name.to_owned();
-                self.prefs.save();
-                self.push_setting("tui_theme");
+                self.theme = self.theme.along(if up { 1 } else { -1 });
+                self.keep_theme();
             }
             Setting::LockAfter => {
                 self.prefs.lock_minutes = settings::step(&settings::LOCK_MINUTES, self.prefs.lock_minutes, up);
@@ -2335,7 +2394,8 @@ impl App {
             then,
         };
         match setting {
-            Setting::Theme => self.adjust(setting, true),
+            Setting::Theme => self.command(Command::Theme),
+            Setting::Motion => self.command(Command::Motion),
             Setting::Icons => self.command(Command::Icons),
             Setting::LockAfter => self.command(Command::LockAfter),
             Setting::ClipSeconds => self.command(Command::ClearClipboard),
@@ -2358,6 +2418,18 @@ impl App {
             Setting::AddDevice => self.command(Command::AddDevice),
             Setting::IntoApp => self.command(Command::IntoApp),
         }
+    }
+
+    /// Keeps the theme on screen.
+    fn keep_theme(&mut self) {
+        self.theme.name.clone_into(&mut self.prefs.theme);
+        self.prefs.save();
+        self.push_setting("tui_theme");
+    }
+
+    /// Goes back to the saved theme from one only being looked at.
+    fn saved_theme(&mut self) {
+        self.theme = Theme { g: self.theme.g, ..Theme::pick(&self.prefs.theme) };
     }
 
     /// A key on the screen that moves a vault. Returns whether the screen stays, or `None` when
@@ -2448,7 +2520,10 @@ impl App {
                 match landed {
                     // Outside an open overlay: the light ones close, the rest stay.
                     Some(None) => {
-                        if matches!(self.overlay, Some(Overlay::Help | Overlay::Palette { .. } | Overlay::Pick { .. })) {
+                        if matches!(self.overlay, Some(Overlay::Themes { .. })) {
+                            self.saved_theme();
+                        }
+                        if matches!(self.overlay, Some(Overlay::Help { .. } | Overlay::Themes { .. } | Overlay::Palette { .. } | Overlay::Pick { .. })) {
                             self.overlay = None;
                         }
                     }
@@ -2470,7 +2545,7 @@ impl App {
         let plain = |code| KeyEvent::new(code, KeyModifiers::NONE);
         match hit {
             Hit::Cover => {
-                if matches!(self.overlay, Some(Overlay::Help)) {
+                if matches!(self.overlay, Some(Overlay::Help { .. })) {
                     self.overlay = None;
                 }
             }
@@ -2498,6 +2573,16 @@ impl App {
                 }
                 self.key(plain(KeyCode::Enter));
             }
+            Hit::ThemeRow(n) => {
+                if let Some(Overlay::Themes { at }) = &mut self.overlay {
+                    let same = *at == n;
+                    *at = n;
+                    self.theme = self.theme.to(crate::theme::ALL[n]);
+                    if same || double {
+                        self.key(plain(KeyCode::Enter));
+                    }
+                }
+            }
             Hit::EditorRow(n) | Hit::EditorName(n) => {
                 if let Some(Overlay::Editor(editor)) = &mut self.overlay {
                     editor.at = n.min(editor.rows.len().saturating_sub(1));
@@ -2516,6 +2601,8 @@ impl App {
             }
             Hit::Section(n) => {
                 let Screen::Vault(ui) = &mut self.screen else { return };
+                // The sidebar is beside every tab where there is room for it.
+                ui.tab = Tab::Items;
                 ui.pane = Pane::Sidebar;
                 if n != ui.section {
                     ui.section = n;
@@ -2590,6 +2677,15 @@ impl App {
             }
             Some(Overlay::Pick { items, at: picked, .. }) => {
                 *picked = step(*picked, by, items.len());
+                return;
+            }
+            Some(Overlay::Help { scroll }) => {
+                *scroll = scroll.saturating_add_signed(by as i16);
+                return;
+            }
+            Some(Overlay::Themes { at: picked }) => {
+                *picked = step(*picked, by, crate::theme::ALL.len());
+                self.theme = self.theme.to(crate::theme::ALL[*picked]);
                 return;
             }
             Some(Overlay::Editor(editor)) => {

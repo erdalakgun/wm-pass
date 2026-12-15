@@ -201,6 +201,187 @@ fn nerd_font_icons_from_the_palette() {
 }
 
 #[test]
+fn themes_are_tried_before_one_is_kept() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    app.prefs.theme = "night".into();
+    ctrl(&mut app, 't');
+    let shown = screen(&mut app, 140, 40);
+    assert!(shown.contains("Night") && shown.contains("Tokyo Night") && shown.contains("No color"), "{shown}");
+    press(&mut app, KeyCode::Down);
+    assert_eq!((app.theme.name, app.prefs.theme.as_str()), ("day", "night"), "only looked at");
+    screen(&mut app, 140, 40);
+    press(&mut app, KeyCode::Esc);
+    assert!(app.overlay.is_none());
+    assert_eq!(app.theme.name, "night", "Esc goes back");
+
+    ctrl(&mut app, 't');
+    press(&mut app, KeyCode::End);
+    press(&mut app, KeyCode::Enter);
+    assert!(app.overlay.is_none());
+    assert_eq!((app.theme.name, app.prefs.theme.as_str()), ("plain", "plain"));
+
+    // Locking with the list open goes back too.
+    app.prefs.theme = "night".into();
+    ctrl(&mut app, 't');
+    press(&mut app, KeyCode::Up);
+    app.lock("");
+    assert_eq!(app.theme.name, "night");
+}
+
+#[test]
+fn every_screen_draws_in_every_theme() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    for theme in crate::theme::ALL {
+        for truecolor in [true, false] {
+            app.theme = theme.ready(truecolor);
+            app.theme.g.nerd = truecolor;
+            let sizes: &[(u16, u16)] = if truecolor { &[(150, 44), (80, 24)] } else { &[(112, 30), (40, 12)] };
+            for &(w, h) in sizes {
+                for tab in ['2', '3', '4', '5', '1'] {
+                    press(&mut app, KeyCode::Char(tab));
+                    assert!(!screen(&mut app, w, h).contains(PASSWORD));
+                }
+                for open in ['?', ':', 'n', 'e', 'd'] {
+                    press(&mut app, KeyCode::Char(open));
+                    assert!(app.overlay.is_some(), "{open}");
+                    screen(&mut app, w, h);
+                    press(&mut app, KeyCode::Esc);
+                    assert!(app.overlay.is_none(), "{open}");
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn no_colour_means_none() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    app.theme = crate::theme::PLAIN;
+    app.say(crate::app::Level::Warn, "Careful");
+    for keys in ["1", "2", "3", "4", "5", "1?"] {
+        for key in keys.chars() {
+            press(&mut app, KeyCode::Char(key));
+        }
+        let mut terminal = Terminal::new(TestBackend::new(150, 44)).expect("terminal");
+        terminal.draw(|frame| crate::draw::draw(frame, &mut app)).expect("draw");
+        let reset = ratatui::style::Color::Reset;
+        for cell in terminal.backend().buffer().content() {
+            assert_eq!((cell.fg, cell.bg), (reset, reset), "{keys}: {:?}", cell.symbol());
+        }
+    }
+}
+
+#[test]
+fn a_code_is_shown_in_digits_a_screen_reader_can_read_without_colour() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    press(&mut app, KeyCode::Char('2'));
+    let Screen::Vault(ui) = &app.screen else { panic!("locked") };
+    let code = ui.codes[0].code.as_ref().expect("code").as_str().to_owned();
+    let spaced = format!("{} {}", &code[..3], &code[3..]);
+    assert!(!screen(&mut app, 140, 40).contains(&spaced), "big digits where there is room");
+    app.theme = crate::theme::PLAIN;
+    assert!(screen(&mut app, 140, 40).contains(&spaced));
+}
+
+#[test]
+fn the_sidebar_is_beside_every_tab_and_leads_back_to_the_items() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    press(&mut app, KeyCode::Char('4'));
+    let shown = screen(&mut app, 140, 40);
+    assert!(shown.contains("Locks in"), "{shown}");
+    let (x, y) = find(&shown, "Notes");
+    click(&mut app, x, y);
+    let Screen::Vault(ui) = &app.screen else { panic!("locked") };
+    assert_eq!((ui.tab, ui.rows.len()), (crate::vault::Tab::Items, 1));
+    assert_eq!(ui.rows[0].title, "Wi-Fi at home");
+    // Without room for it, the countdown is along the top.
+    assert!(!screen(&mut app, 100, 30).contains("Locks in"));
+}
+
+#[test]
+fn the_keys_scroll_where_they_do_not_fit() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    press(&mut app, KeyCode::Char('?'));
+    assert!(!screen(&mut app, 70, 24).contains("Health: ignore"));
+    for _ in 0..200 {
+        press(&mut app, KeyCode::Down);
+    }
+    let last = screen(&mut app, 70, 24);
+    assert!(last.contains("Settings: change, open"), "{last}");
+    press(&mut app, KeyCode::Up);
+    assert_ne!(screen(&mut app, 70, 24), last, "one step back moves at once");
+}
+
+/// Run with `cargo test --release -p wmpass-tui frame_times -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints timings to look at"]
+fn frame_times() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    let mut terminal = Terminal::new(TestBackend::new(200, 60)).expect("terminal");
+    for keys in ["1", "2", "3", "4", "5", "1e"] {
+        for key in keys.chars() {
+            press(&mut app, KeyCode::Char(key));
+        }
+        let start = std::time::Instant::now();
+        for _ in 0..100 {
+            terminal.draw(|frame| crate::draw::draw(frame, &mut app)).expect("draw");
+        }
+        println!("{keys}: {:?} a frame", start.elapsed() / 100);
+    }
+}
+
+#[test]
+fn a_small_terminal_still_offers_every_way_in() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    app.lock("");
+    let shown = screen(&mut app, 80, 24);
+    for words in ["unlock", "new vault", "from another device", "from a backup", "key file", "quit"] {
+        assert!(shown.contains(words), "{words}\n{shown}");
+    }
+}
+
+#[test]
+fn a_shown_password_can_be_read_whole_in_the_sixteen_colours() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut app = App::over(vault(dir.path()));
+    app.theme = crate::theme::ANSI;
+    press(&mut app, KeyCode::Char('l'));
+    press(&mut app, KeyCode::Down);
+    press(&mut app, KeyCode::Char('r'));
+    let shown = screen(&mut app, 140, 40);
+    let (x, y) = find(&shown, PASSWORD);
+    let mut terminal = Terminal::new(TestBackend::new(140, 40)).expect("terminal");
+    terminal.draw(|frame| crate::draw::draw(frame, &mut app)).expect("draw");
+    use ratatui::style::Color;
+    for n in 0..PASSWORD.len() as u16 {
+        let cell = &terminal.backend().buffer()[(x + n, y)];
+        assert_eq!(cell.bg, Color::DarkGray, "the row is the picked one");
+        assert!(!matches!(cell.fg, Color::DarkGray | Color::Blue | Color::Cyan | Color::Black), "{} is {:?}", cell.symbol(), cell.fg);
+    }
+}
+
+#[test]
+fn a_long_value_goes_on_over_more_lines() {
+    let dir = tempfile::tempdir().expect("dir");
+    let mut engine = vault(dir.path());
+    let id = engine.create("login", "Aardvark", &serde_json::Map::new(), &[]).expect("login");
+    let long = "Aa1-".repeat(40) + "end!";
+    engine.set_secret(&id, "password", long.as_bytes()).expect("password");
+    let mut app = App::over(engine);
+    press(&mut app, KeyCode::Char('r'));
+    let shown = screen(&mut app, 140, 40);
+    assert!(shown.contains("end!"), "{shown}");
+}
+
+#[test]
 fn editing_leaves_secrets_alone_unless_typed() {
     let dir = tempfile::tempdir().expect("dir");
     let mut app = App::over(vault(dir.path()));
@@ -374,7 +555,7 @@ fn digits_are_answered_with_a_click() {
     assert_eq!(link.stage, Stage::Digits { code: "123456".into(), peer: "Pixel".into() });
     // Esc in the hint bar closes it.
     let shown = screen(&mut app, 120, 40);
-    let (x, y) = find(&shown, "Esc stop");
+    let (x, y) = find(&shown, "esc  stop");
     click(&mut app, x, y);
     assert!(app.overlay.is_none());
 }

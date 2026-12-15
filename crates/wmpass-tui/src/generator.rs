@@ -142,12 +142,23 @@ impl Generator {
         self.phrase.separator.clone()
     }
 
+    /// A number's value, and the least and the most it can be.
+    pub fn range(&self, knob: Knob) -> Option<(u32, u32, u32)> {
+        match knob {
+            Knob::Length if self.mode == Mode::Pin => Some((self.pin, 4, 20)),
+            Knob::Length => Some((self.password.length, 8, 128)),
+            Knob::Words => Some((self.phrase.words, 3, 20)),
+            Knob::Syllables => Some((self.syllables, 2, 16)),
+            _ => None,
+        }
+    }
+
     /// Steps the setting with the keyboard by `by`, or flips it.
     pub fn adjust(&mut self, by: i32) {
-        let step = |value: u32, min: u32, max: u32| -> u32 {
+        let next = self.range(self.knob()).map_or(0, |(value, min, max)| {
             let next = i64::from(value) + i64::from(by);
             u32::try_from(next.clamp(i64::from(min), i64::from(max))).unwrap_or(min)
-        };
+        });
         match self.knob() {
             Knob::Mode => {
                 let at = Mode::ALL.iter().position(|m| *m == self.mode).unwrap_or(0);
@@ -156,14 +167,14 @@ impl Generator {
                 self.mode = Mode::ALL[next];
                 self.at = 0;
             }
-            Knob::Length if self.mode == Mode::Pin => self.pin = step(self.pin, 4, 20),
-            Knob::Length => self.password.length = step(self.password.length, 8, 128),
+            Knob::Length if self.mode == Mode::Pin => self.pin = next,
+            Knob::Length => self.password.length = next,
             Knob::Lower => self.password.lower = !self.password.lower,
             Knob::Upper => self.password.upper = !self.password.upper,
             Knob::Digits => self.password.digits = !self.password.digits,
             Knob::Symbols => self.password.symbols = !self.password.symbols,
             Knob::Ambiguous => self.password.exclude_ambiguous = !self.password.exclude_ambiguous,
-            Knob::Words => self.phrase.words = step(self.phrase.words, 3, 20),
+            Knob::Words => self.phrase.words = next,
             Knob::Separator => {
                 let at = SEPARATORS.iter().position(|s| *s == self.phrase.separator).unwrap_or(0);
                 let len = SEPARATORS.len();
@@ -178,7 +189,7 @@ impl Generator {
                     WordList::EffShort => WordList::EffLong,
                 };
             }
-            Knob::Syllables => self.syllables = step(self.syllables, 2, 16),
+            Knob::Syllables => self.syllables = next,
         }
         // At least one kind of character, or there is nothing to draw from.
         let p = &mut self.password;

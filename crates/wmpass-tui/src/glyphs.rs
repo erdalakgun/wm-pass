@@ -19,6 +19,12 @@ pub enum Glyph {
     Search,
     Clipboard,
     Timer,
+    Theme,
+    Keys,
+    Done,
+    Warning,
+    Problem,
+    News,
     /// A kind of entry, by its name.
     Kind(&'static str),
     /// A tab, by its position.
@@ -82,7 +88,13 @@ impl Glyphs {
             Glyph::Trash => ("⌫", "\u{f1f8}"),
             Glyph::Search => ("⌕", "\u{f002}"),
             Glyph::Clipboard => ("⎘", "\u{f0ea}"),
-            Glyph::Timer => ("⏲", "\u{f023}"),
+            Glyph::Timer => ("◔", "\u{f023}"),
+            Glyph::Theme => ("◐", "\u{f1fc}"),
+            Glyph::Keys => ("⌨", "\u{f11c}"),
+            Glyph::Done => ("✓", "\u{f00c}"),
+            Glyph::Warning => ("!", "\u{f071}"),
+            Glyph::Problem => ("✕", "\u{f00d}"),
+            Glyph::News => ("●", "\u{f05a}"),
             Glyph::Kind(kind) => return self.kind(kind),
             Glyph::Tab(n) => match n {
                 0 => ("", "\u{f0c9}"),

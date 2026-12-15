@@ -38,6 +38,8 @@ pub struct Prefs {
     pub theme: String,
     /// `nerd` for Nerd Font icons.
     pub icons: String,
+    /// Whether pages, popups and messages fade in.
+    pub motion: bool,
     /// Lock after this many minutes without a key press. Zero never locks.
     pub lock_minutes: u32,
     /// Clear a copied secret after this many seconds. Zero leaves it. Stored under the apps' own
@@ -64,6 +66,7 @@ impl Default for Prefs {
             recent: Vec::new(),
             theme: String::new(),
             icons: String::new(),
+            motion: true,
             lock_minutes: 5,
             clip_seconds: 60,
             reveal_seconds: 20,

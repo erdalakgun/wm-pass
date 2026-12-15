@@ -26,6 +26,8 @@ getrandom.workspace = true
 ratatui = { version = "0.30", default-features = false, features = ["crossterm", "layout-cache", "underline-color"] }
 arboard = { version = "3.7", default-features = false, features = ["wayland-data-control"] }
 base64 = "0.23.1"
+# Already in the tree under ratatui: how many columns a character takes.
+unicode-width = "0.2"
 
 [dev-dependencies]
 tempfile = "3"

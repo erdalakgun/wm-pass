@@ -93,7 +93,9 @@ A copy is encrypted throughout, so it opens with the master password and nothing
 
 ## Finding your way
 
-The five tabs along the top are Items, Codes, Generator, Health and Settings. Press `1` to `5` to switch, or click them. In Items, the sidebar lists kinds, folders, tags and the trash, the middle shows what matches, and the right side shows the item you picked.
+The five tabs along the top are Items, Codes, Generator, Health and Settings. Press `1` to `5` to switch, or click them. In Items, the middle shows what matches and the right side shows the item you picked.
+
+In a window 110 columns or wider, the sidebar stays beside every tab. It lists kinds, folders, tags and the trash, and a click on one goes back to Items. At its foot are the vault's name, the time left before it locks and, after a copy, the time left before the clipboard is cleared. In a narrower window, press `h` in Items to bring the sidebar out; the two countdowns move to the top.
 
 Press `?` for every key, or `:` for a list of commands you can search by name. The ones you will use most:
 
@@ -112,6 +114,8 @@ Press `?` for every key, or `:` for a list of commands you can search by name. T
 On a tag in the sidebar, `R` renames it on every item that has it and `D` deletes it from all of them; the items stay. A login saved for an Android app lists the app by its name when WM Pass knows it, such as Messenger for `com.facebook.orca`.
 
 Arrows and `h` `j` `k` `l` both move. The mouse works everywhere too. Click a tab, a row, a field or a command in the `:` list. Double-click a row to open it, or a line in an item to copy it. The key hints along the bottom are buttons. The wheel scrolls whatever is under the pointer, and over a generator setting it changes the value.
+
+One-time codes are drawn in large digits where there is room for them. In a password you show, digits and symbols have colors of their own, and one too long for its line goes on to the next.
 
 ## Health
 
@@ -152,13 +156,17 @@ A shown password hides itself after 20 seconds. The vault locks after 5 minutes 
 
 ## Colors and icons
 
-The default theme follows the WM Pass shield on a dark background. `Ctrl+T` cycles through a light theme, a softer dark one, one that uses only the terminal's own sixteen colors, and one with no color at all. Terminals without 24-bit color start on the sixteen-color theme, and setting `NO_COLOR` turns color off. An item's color from the apps shows as the nearest of the terminal's own.
+The default theme, Night, follows the WM Pass shield on a dark background. `Ctrl+T` lists all sixteen, and the whole screen changes to each one as you move to it. `Enter` keeps it and `Esc` goes back to the one you had. Besides Night there are Day, Black, Catppuccin Mocha and Latte, Nord, Dracula, Tokyo Night, Gruvbox Dark, Rosé Pine, Kanagawa, Everforest, and Solarized Dark and Light. Text colors are adjusted where a palette's own would be hard to read. The last two on the list are the terminal's own sixteen colors and no color at all, and both have lines drawn around each part of the screen.
 
-If your terminal uses a [Nerd Font](https://www.nerdfonts.com), WM Pass can draw proper icons for each kind of item, the sidebar and the tabs. Turn them on with `:` then Nerd Font icons, or set `WMPASS_ICONS=nerd`. They are off at first because without such a font every icon shows as an empty box.
+A terminal with 256 colors gets the nearest ones to the theme's. One with fewer starts on the sixteen-color theme, and setting `NO_COLOR` turns color off. With no color, one-time codes are ordinary text, which a screen reader can read. An item's color from the apps shows as the nearest of the theme's own.
+
+Pages, popups and messages fade in on a terminal with 24-bit color. Turn that off under Settings, or with `:` then **Animations on or off**. That choice stays on this computer.
+
+If your terminal uses a [Nerd Font](https://www.nerdfonts.com), WM Pass can draw proper icons for each kind of item, the sidebar and the tabs, and round the ends of tabs, keys and switches. Turn them on with `:` then Nerd Font icons, or set `WMPASS_ICONS=nerd`. They are off at first because without such a font every icon shows as an empty box.
 
 ## Settings
 
-The Settings tab, `5`, holds every choice in one list: the theme and icons, the lock, clipboard and reveal timers, the hidden shelf, the vault's name and password, how long the trash keeps things, how many past values each field keeps, and import, export and adding a device. `←` and `→` step through a setting's values, and `Enter` turns one on or off, asks for a value of your own, or opens what it names. To change the vault password you type the current one first; your other devices take the new one with the next sync.
+The Settings tab, `5`, holds every choice in one list: the theme, icons and animations, the lock, clipboard and reveal timers, the hidden shelf, the vault's name and password, how long the trash keeps things, how many past values each field keeps, and import, export and adding a device. `←` and `→` step through a setting's values, and `Enter` turns one on or off, asks for a value of your own, or opens what it names. To change the vault password you type the current one first; your other devices take the new one with the next sync.
 
 ## Settings that follow the vault
 
