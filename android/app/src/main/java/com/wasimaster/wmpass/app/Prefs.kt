@@ -12,6 +12,7 @@ import com.wasimaster.wmpass.ui.theme.Look
 import com.wasimaster.wmpass.ui.theme.ThemeCodec
 import com.wasimaster.wmpass.ui.theme.ThemeFile
 import org.json.JSONObject
+import java.util.Locale
 
 /**
  * Preferences that are not secret. They live outside the vault so the door can be drawn in
@@ -79,6 +80,38 @@ class Prefs(context: Context) {
     private fun word(key: String, default: String, vararg allowed: String): Opt<String> =
         Word(key, default, true, allowed.toSet().ifEmpty { null }).also { it.load() }
     private fun local(key: String, default: String): Opt<String> = Word(key, default, false, null).also { it.load() }
+
+    // ---- language ----
+
+    /**
+     * App language:
+     * system = follow the phone language
+     * tr = Turkish
+     * en = English
+     *
+     * The preference is stored locally on this device.
+     */
+    val languageOpt: Opt<String> =
+        Word("language", "system", false, setOf("system", "tr", "en")).also { it.load() }
+
+    val language: String
+        get() = languageOpt.value
+
+    val resolvedLanguage: String
+        get() = when (language) {
+            "tr" -> "tr"
+            "en" -> "en"
+            else -> if (Locale.getDefault().language == "tr") "tr" else "en"
+        }
+
+    val isTurkish: Boolean
+        get() = resolvedLanguage == "tr"
+
+    fun updateLanguage(value: String) {
+        if (value in setOf("system", "tr", "en")) {
+            languageOpt.set(value)
+        }
+    }
 
     // ---- style ----
 
@@ -229,7 +262,7 @@ class Prefs(context: Context) {
     /** `solid`, `translucent` or `none`. */
     val widgetBackground = word("widget_background", "solid", "solid", "translucent", "none")
     private val widgetButtonsOpt = word("widget_buttons", DEFAULT_WIDGET_BUTTONS.joinToString(","))
-
+    
     /** The quick bar's buttons, in order. */
     val widgetButtons: List<String> get() = widgetButtonsOpt.value.split(",").filter { it in WIDGET_BUTTONS }
 
@@ -366,7 +399,7 @@ class Prefs(context: Context) {
     }
 
     fun updateShortcut(action: String, chord: String?) {
-        // One chord does one thing, so taking it away from anything else that had it.
+        // One chord does one thing, so taking it away from anything else that had the same chord.
         val freed = shortcuts.mapValues { (_, value) -> if (value == chord) null else value }
         val next = freed + (action to chord)
         shortcutsOpt.set(next.entries.joinToString("\n") { "${it.key}=${it.value.orEmpty()}" })
