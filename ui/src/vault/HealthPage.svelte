@@ -32,9 +32,6 @@
     serious: boolean;
   }
 
-  // Turkish translations for the health interface.
-  // Security calculations and internal check IDs remain unchanged.
-
   const TR: Record<string, string> = {
     'Health': 'Güvenlik durumu',
     'out of 100': '100 üzerinden',
@@ -75,7 +72,7 @@
     'The same login saved more than once. Merging keeps both histories.':
       'Aynı giriş bilgisi birden fazla kez kaydedilmiş. Birleştirme işlemi kayıt geçmişlerini korur.',
 
-    'in a known breach': 'bilinen veri sızıntılarında bulunan',
+    'in a known breach': 'bilinen veri sızıntısında bulunan',
     'used more than once': 'birden fazla yerde kullanılan',
     'that are easy to guess': 'kolay tahmin edilebilen',
     'on unencrypted sites': 'şifrelenmemiş sitelerde bulunan',
@@ -115,9 +112,7 @@
     'Which one stays?': 'Hangi kayıt saklansın?',
 
     'The others fold into it. Their passwords move to its history and their extra fields come along, so nothing is lost.':
-      'Diğer kayıtlar seçtiğiniz kayıtla birleştirilir. Parolaları geçmişe, ek alanları da seçilen kayda aktarılır.',
-
-    'in a known breach': 'bilinen veri sızıntısında bulunan'
+      'Diğer kayıtlar seçtiğiniz kayıtla birleştirilir. Parolaları geçmişe, ek alanları da seçilen kayda aktarılır.'
   };
 
   const isTurkish = $derived(prefs.language === 'tr');
