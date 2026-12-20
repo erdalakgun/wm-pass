@@ -8,20 +8,20 @@
 
   const isTurkish = $derived(prefs.language === 'tr');
 
-  const languageOptions = [
+  const languageOptions: [string, string][] = [
     ['system', 'Sistem dili / System'],
     ['tr', 'Türkçe'],
     ['en', 'English']
   ];
 
-  const themeOptions = [
+  const themeOptions: [string, string][] = [
     ['SYSTEM', 'System'],
     ['LIGHT', 'Light'],
     ['DARK', 'Dark'],
     ['OBSIDIAN', 'Black']
   ];
 
-  const densityOptions = [
+  const densityOptions: [string, string][] = [
     ['compact', 'Compact'],
     ['comfortable', 'Comfortable'],
     ['spacious', 'Spacious']
@@ -30,12 +30,26 @@
 
 <Group title={isTurkish ? 'Dil' : 'Language'}>
 
-  <Choice
+  <Row
     title={isTurkish ? 'Uygulama dili' : 'App language'}
     icon="language"
-    pref="language"
-    options={languageOptions}
-  />
+  >
+    <select
+      value={prefs.v.language}
+      aria-label={isTurkish ? 'Uygulama dili' : 'App language'}
+      onchange={(e) =>
+        prefs.setLanguage(
+          e.currentTarget.value as 'system' | 'tr' | 'en'
+        )
+      }
+    >
+      {#each languageOptions as option}
+        <option value={option[0]}>
+          {option[1]}
+        </option>
+      {/each}
+    </select>
+  </Row>
 
 </Group>
 
@@ -63,7 +77,7 @@
           ['LIGHT', 'Açık'],
           ['DARK', 'Koyu'],
           ['OBSIDIAN', 'Siyah']
-        ]
+        ] as [string, string][]
       : themeOptions}
   />
 
@@ -76,7 +90,7 @@
           ['compact', 'Sıkışık'],
           ['comfortable', 'Normal'],
           ['spacious', 'Geniş']
-        ]
+        ] as [string, string][]
       : densityOptions}
   />
 
