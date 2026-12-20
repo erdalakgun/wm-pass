@@ -8,7 +8,19 @@
   import type { IconName } from '../engine/icons.svelte';
   import { ui } from '../vault/ui.svelte';
   import { highlight, ROUTE_COLOURS } from './nav.svelte';
-  import { GROUPS, PAGES, SEARCH_INDEX, rootOf, whereOf, type Found, type PageInfo } from './pages';
+
+  import {
+    GROUPS,
+    PAGES,
+    SEARCH_INDEX,
+    rootOf,
+    whereOf,
+    groupTitle,
+    translate,
+    type Found,
+    type PageInfo
+  } from './pages';
+
   import { available } from './shown';
   import HubPage from './HubPage.svelte';
   import HelpButton from '../help/HelpButton.svelte';
@@ -89,69 +101,188 @@
     updates: UpdatesPage,
     desktop: DesktopPage,
     widgets: WidgetsPage,
-    guide: GuidePage,
+    guide: GuidePage
   };
 
   let query = $state('');
-  const pageId = $derived(ui.section.split('/')[1] ?? null);
-  const page = $derived(pageId ? PAGES.find((p) => p.id === pageId) : null);
-  const Current = $derived(pageId ? (COMPONENTS[pageId] ?? (page?.hub ? HubPage : null)) : null);
-  const backTo = $derived(page?.parent ? PAGES.find((p) => p.id === page!.parent) : null);
-  const isDesktop = host().kind === 'desktop';
-  // The page on the list that holds this one, so a page inside a hub keeps its hub marked.
-  const listed = $derived(pageId ? rootOf(pageId) : null);
 
-  /** On the list itself, rather than inside a hub or reached from another page. */
+  const pageId = $derived(
+    ui.section.split('/')[1] ?? null
+  );
+
+  const page = $derived(
+    pageId
+      ? PAGES.find((p) => p.id === pageId)
+      : null
+  );
+
+  const Current = $derived(
+    pageId
+      ? (
+          COMPONENTS[pageId] ??
+          (page?.hub ? HubPage : null)
+        )
+      : null
+  );
+
+  const backTo = $derived(
+    page?.parent
+      ? PAGES.find((p) => p.id === page!.parent)
+      : null
+  );
+
+  const isDesktop = host().kind === 'desktop';
+
+  const listed = $derived(
+    pageId ? rootOf(pageId) : null
+  );
+
+  // ---- LANGUAGE SUPPORT ----
+
+  const language = $derived(prefs.language);
+
+  const isTurkish = $derived(language === 'tr');
+
+  const searchPlaceholder = $derived(
+    isTurkish
+      ? 'Ayarlarda ve kılavuzda ara'
+      : 'Search settings and the guide'
+  );
+
+  const noResultsText = $derived(
+    isTurkish
+      ? 'Eşleşen ayar bulunamadı.'
+      : 'No settings match.'
+  );
+
+  const backToVaultText = $derived(
+    isTurkish
+      ? 'Kasaya geri dön'
+      : 'Back to the vault'
+  );
+
+  const backText = $derived(
+    isTurkish
+      ? 'Geri'
+      : 'Back'
+  );
+
   function shown(info: PageInfo) {
     return !info.parent && available(info);
   }
 
-  type Hit = Found & { where: string; topic?: string };
+  type Hit = Found & {
+    where: string;
+    topic?: string;
+  };
 
-  // The guide's words load with the first letter typed, so its pages can be found too.
+  // Load guide words when searching.
+
   $effect(() => {
-    if (query.trim()) void help.load();
+    if (query.trim()) {
+      void help.load();
+    }
   });
 
   const found = $derived.by<Hit[]>(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim().toLocaleLowerCase(
+      isTurkish ? 'tr-TR' : 'en-US'
+    );
+
     if (!q) return [];
+
     const words = q.split(/\s+/);
-    const rows: Hit[] = SEARCH_INDEX.filter((item) => {
-      if (item.desktop && !isDesktop) return false;
-      if (item.mac && host().os !== 'mac') return false;
-      const page = PAGES.find((p) => p.id === item.route);
-      if (page && !available(page)) return false;
-      return true;
-    })
-      .map((item) => ({ ...item, where: whereOf(item) }))
+
+    const rows: Hit[] = SEARCH_INDEX
       .filter((item) => {
-        const text = `${item.title} ${item.where} ${item.words ?? ''}`.toLowerCase();
-        return words.every((w) => text.includes(w));
+        if (item.desktop && !isDesktop) return false;
+
+        if (item.mac && host().os !== 'mac') {
+          return false;
+        }
+
+        const page = PAGES.find(
+          (p) => p.id === item.route
+        );
+
+        if (page && !available(page)) {
+          return false;
+        }
+
+        return true;
       })
-      .sort((a, b) => rank(a.title, q) - rank(b.title, q));
-    // A setting is already found as its row, which has its own "?". The rest of the guide (pages,
-    // screens, how things work) is listed after the rows.
-    const titles = new Set(rows.map((r) => r.title));
+      .map((item) => ({
+        ...item,
+        where: whereOf(item)
+      }))
+      .filter((item) => {
+        const text = `
+          ${item.title}
+          ${item.where}
+          ${item.words ?? ''}
+        `.toLocaleLowerCase(
+          isTurkish ? 'tr-TR' : 'en-US'
+        );
+
+        return words.every(
+          (w) => text.includes(w)
+        );
+      })
+      .sort(
+        (a, b) =>
+          rank(a.title, q) -
+          rank(b.title, q)
+      );
+
+    const titles = new Set(
+      rows.map((r) => r.title)
+    );
+
     const extra: Hit[] = help
       .search(q)
-      .filter((t) => t.kind !== 'setting' && !titles.has(t.title))
+      .filter(
+        (t) =>
+          t.kind !== 'setting' &&
+          !titles.has(t.title)
+      )
       .slice(0, 12)
-      .map((t) => ({ title: t.title, where: `Guide, ${help.where(t)}`, route: t.page ?? '', topic: t.id }));
+      .map((t) => ({
+        title: t.title,
+        where: isTurkish
+          ? `Kılavuz, ${help.where(t)}`
+          : `Guide, ${help.where(t)}`,
+        route: t.page ?? '',
+        topic: t.id
+      }));
+
     return [...rows, ...extra];
   });
 
   function rank(title: string, q: string) {
-    const t = title.toLowerCase();
-    return t.startsWith(q) ? 0 : t.includes(q) ? 1 : 2;
+    const t = title.toLocaleLowerCase(
+      isTurkish ? 'tr-TR' : 'en-US'
+    );
+
+    return t.startsWith(q)
+      ? 0
+      : t.includes(q)
+        ? 1
+        : 2;
   }
 
-  // On a wide window the first page is already open beside the list.
+  // Wide screens open the first settings page.
+
   $effect(() => {
-    if (!ui.narrow && ui.section === 'settings') ui.section = 'settings/security';
+    if (
+      !ui.narrow &&
+      ui.section === 'settings'
+    ) {
+      ui.section = 'settings/security';
+    }
   });
 
   let pane = $state<HTMLElement>();
+
   $effect(() => {
     void ui.section;
     pane?.scrollTo(0, 0);
@@ -163,86 +294,277 @@
 
   function jump(route: string, title: string) {
     go(route);
+
     query = '';
-    setTimeout(() => highlight.point(title), 60);
+
+    setTimeout(
+      () => highlight.point(title),
+      60
+    );
   }
 
   function tileStyle(id: string) {
     const style = prefs.v.settings_icons;
-    if (style === 'off') return null;
-    if (style === 'coloured') return { className: 'tile-glyph', css: `background:${ROUTE_COLOURS[id] ?? 'var(--text3)'}`, size: 16 };
-    if (style === 'mono') return { className: 'tile-glyph mono', css: '', size: 16 };
-    return { className: 'tile-glyph bare', css: `color:${ROUTE_COLOURS[id] ?? 'var(--text2)'}`, size: 18 };
+
+    if (style === 'off') {
+      return null;
+    }
+
+    if (style === 'coloured') {
+      return {
+        className: 'tile-glyph',
+        css: `background:${
+          ROUTE_COLOURS[id] ??
+          'var(--text3)'
+        }`,
+        size: 16
+      };
+    }
+
+    if (style === 'mono') {
+      return {
+        className: 'tile-glyph mono',
+        css: '',
+        size: 16
+      };
+    }
+
+    return {
+      className: 'tile-glyph bare',
+      css: `color:${
+        ROUTE_COLOURS[id] ??
+        'var(--text2)'
+      }`,
+      size: 18
+    };
   }
 </script>
 
 {#snippet tile(id: string, icon: IconName)}
   {@const look = tileStyle(id)}
-  {#if look}<span class={look.className} style={look.css}><Icon name={icon} size={look.size} /></span>{/if}
+
+  {#if look}
+    <span
+      class={look.className}
+      style={look.css}
+    >
+      <Icon
+        name={icon}
+        size={look.size}
+      />
+    </span>
+  {/if}
 {/snippet}
 
 {#if !ui.narrow || !pageId}
-  <div class="list-pane" style={ui.narrow ? 'flex:1' : 'width:250px;background:var(--s1)'}>
+  <div
+    class="list-pane"
+    style={ui.narrow
+      ? 'flex:1'
+      : 'width:250px;background:var(--s1)'}
+  >
+
     {#if !ui.narrow}
-      <div class="top" style="flex:none" data-tauri-drag-region></div>
+      <div
+        class="top"
+        style="flex:none"
+        data-tauri-drag-region
+      ></div>
+
       <div style="padding:0 8px 4px">
-        <button type="button" class="side-item" onclick={() => ui.go(prefs.v.last_tab || 'all')}>
-          <span class="ico"><Icon name="arrow_back" size={18} /></span>
-          <span class="grow ell">Back to the vault</span>
+        <button
+          type="button"
+          class="side-item"
+          onclick={() =>
+            ui.go(
+              prefs.v.last_tab || 'all'
+            )
+          }
+        >
+          <span class="ico">
+            <Icon
+              name="arrow_back"
+              size={18}
+            />
+          </span>
+
+          <span class="grow ell">
+            {backToVaultText}
+          </span>
         </button>
       </div>
     {/if}
-    <div class="list-head" style="padding-top:4px" data-help-anchor="settings.search">
-      <Field bind:value={query} placeholder="Search settings and the guide" />
+
+    <div
+      class="list-head"
+      style="padding-top:4px"
+      data-help-anchor="settings.search"
+    >
+      <Field
+        bind:value={query}
+        placeholder={searchPlaceholder}
+      />
     </div>
-    <div class="list-body scroll" data-help-anchor="settings.list">
+
+    <div
+      class="list-body scroll"
+      data-help-anchor="settings.list"
+    >
+
       {#if query.trim()}
+
         {#if found.length === 0}
-          <p class="empty">No settings match.</p>
+          <p class="empty">
+            {noResultsText}
+          </p>
         {/if}
+
         {#each found as item}
-          <button type="button" class="row" style="min-height:40px" onclick={() => (item.topic ? help.open(item.topic) : jump(item.route, item.title))}>
+          <button
+            type="button"
+            class="row"
+            style="min-height:40px"
+            onclick={() =>
+              item.topic
+                ? help.open(item.topic)
+                : jump(
+                    item.route,
+                    item.title
+                  )
+            }
+          >
             <span class="grow">
-              <span class="ell" style="display:block">{item.title}</span>
-              <span class="dim small ell" style="display:block">{item.where}</span>
+
+              <span
+                class="ell"
+                style="display:block"
+              >
+                {item.title}
+              </span>
+
+              <span
+                class="dim small ell"
+                style="display:block"
+              >
+                {item.where}
+              </span>
+
             </span>
           </button>
         {/each}
+
       {:else}
+
         {#each GROUPS as group}
-          {@const pages = PAGES.filter((p) => p.group === group && shown(p))}
+
+          {@const pages = PAGES.filter(
+            (p) =>
+              p.group === group &&
+              shown(p)
+          )}
+
           {#if pages.length > 0}
-            <div class="side-title" style="padding-left:8px">{group}</div>
+
+            <div
+              class="side-title"
+              style="padding-left:8px"
+            >
+              {groupTitle(group)}
+            </div>
+
             {#each pages as info (info.id)}
-              <button type="button" class="side-item" style="height:32px" aria-current={listed === info.id} data-help-anchor={info.id === 'guide' ? 'settings.guide' : undefined} onclick={() => go(info.id)}>
-                {@render tile(info.id, info.icon)}
-                <span class="grow ell">{info.title}</span>
+
+              <button
+                type="button"
+                class="side-item"
+                style="height:32px"
+                aria-current={listed === info.id}
+                data-help-anchor={info.id === 'guide'
+                  ? 'settings.guide'
+                  : undefined}
+                onclick={() => go(info.id)}
+              >
+
+                {@render tile(
+                  info.id,
+                  info.icon
+                )}
+
+                <span class="grow ell">
+                  {info.title}
+                </span>
+
               </button>
+
             {/each}
+
           {/if}
+
         {/each}
+
       {/if}
+
     </div>
   </div>
 {/if}
 
 {#if Current && page && (!ui.narrow || pageId)}
-  <div bind:this={pane} class="settings-pane scroll">
+
+  <div
+    bind:this={pane}
+    class="settings-pane scroll"
+  >
+
     <div class="settings-inner">
-      <div class="gap" style="padding-bottom:14px">
+
+      <div
+        class="gap"
+        style="padding-bottom:14px"
+      >
+
         {#if ui.narrow || backTo}
-          <IconBtn icon="arrow_back" label="Back" onclick={() => (backTo ? go(backTo.id) : (ui.section = 'settings'))} />
+
+          <IconBtn
+            icon="arrow_back"
+            label={backText}
+            onclick={() =>
+              backTo
+                ? go(backTo.id)
+                : (
+                    ui.section =
+                      'settings'
+                  )
+            }
+          />
+
         {/if}
-        <h1 class="page-title">{page.title}</h1>
-        <HelpButton id="page.{page.id}" title={page.title} />
+
+        <h1 class="page-title">
+          {page.title}
+        </h1>
+
+        <HelpButton
+          id="page.{page.id}"
+          title={page.title}
+        />
+
       </div>
+
       {#key pageId}
+
         {#if page.hub}
+
           <HubPage id={page.id} />
+
         {:else}
+
           <Current />
+
         {/if}
+
       {/key}
+
     </div>
   </div>
+
 {/if}
