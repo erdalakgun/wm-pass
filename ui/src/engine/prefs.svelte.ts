@@ -16,6 +16,7 @@ interface Def {
 
 const SETTINGS = 'prefs';
 const IMPORT_LIMIT = 200_000;
+
 export const DEFAULT_TABS = ['all', 'favourites', 'codes', 'generator', 'health', 'trash'];
 export const ALL_TABS = ['all', 'favourites', 'codes', 'generator', 'health', 'trash', 'shelf'];
 export const DEFAULT_ADD = ['login', 'otp', 'note', 'card', 'identity', 'recovery', 'wifi', 'ssh', 'api', 'database', 'licence', 'document'];
@@ -39,6 +40,17 @@ export const DEFAULT_SHORTCUTS: Record<string, string> = {
 };
 
 const DEFS = {
+  // ---- language ----
+  // Language is specific to this device.
+  // "system" follows the device language.
+  // "tr" selects Turkish.
+  // "en" selects English.
+  language: {
+    value: 'system',
+    allowed: ['system', 'tr', 'en'],
+    portable: false
+  },
+
   // ---- look ----
   look: { value: 'SYSTEM', allowed: ['SYSTEM', 'DARK', 'LIGHT', 'OBSIDIAN'] },
   theme_id: { value: DEFAULT_THEME },
@@ -173,7 +185,18 @@ export type PrefKey = keyof typeof DEFS;
  * Customisations that describe this window rather than the person, or mean something different
  * on the phone under the same name. They never travel with the vault.
  */
-const DEVICE_ONLY: ReadonlySet<string> = new Set(['tabs', 'last_tab', 'folds_open', 'editor_open', 'sidebar_open', 'sidebar_width', 'list_width', 'widget_buttons']);
+const DEVICE_ONLY: ReadonlySet<string> = new Set([
+  'tabs',
+  'last_tab',
+  'folds_open',
+  'editor_open',
+  'sidebar_open',
+  'sidebar_width',
+  'list_width',
+  'widget_buttons',
+  'language'
+]);
+
 type Widen<T> = T extends boolean ? boolean : T extends number ? number : string;
 type PrefValues = { [K in PrefKey]: Widen<(typeof DEFS)[K]['value']> };
 
@@ -185,23 +208,32 @@ function defaults(): PrefValues {
 
 class Prefs {
   v = $state<PrefValues>(defaults());
+
   /** Rises after a theme reaches the page, for what reads its colours back. */
   themeApplied = $state(0);
+
   /** True when this install had settings from before the guide existed. */
   readonly upgraded: boolean = false;
+
   private loaded = false;
 
   async load() {
     const raw = await host().loadSettings(SETTINGS);
+
     if (raw) {
       try {
         const parsed = JSON.parse(raw);
+
         for (const [key, def] of Object.entries(DEFS)) {
           const value = parsed[key];
-          if (this.fits(def, value)) (this.v as any)[key] = value;
+
+          if (this.fits(def, value)) {
+            (this.v as any)[key] = value;
+          }
         }
-        // Someone who has used the app for months does not need a welcome. They get one pointer
-        // to the Guide instead.
+
+        // Someone who has used the app for months does not need a welcome.
+        // They get one pointer to the Guide instead.
         if (!('help_welcome_seen' in parsed)) {
           this.v.help_welcome_seen = true;
           (this as { upgraded: boolean }).upgraded = true;
@@ -210,6 +242,7 @@ class Prefs {
         // Defaults stand in for a damaged file.
       }
     }
+
     this.loaded = true;
   }
 
@@ -243,58 +276,112 @@ class Prefs {
     this.onSet?.(key);
   }
 
+  // ---- language ----
+
+  /** The language selected by the user, or the device language. */
+  get language(): 'tr' | 'en' {
+    const selected = this.v.language;
+
+    if (selected === 'tr') return 'tr';
+    if (selected === 'en') return 'en';
+
+    if (typeof navigator !== 'undefined') {
+      const deviceLanguage = navigator.language.toLowerCase();
+
+      if (deviceLanguage.startsWith('tr')) {
+        return 'tr';
+      }
+    }
+
+    return 'en';
+  }
+
+  /** Changes the language preference. */
+  setLanguage(language: 'system' | 'tr' | 'en') {
+    this.set('language', language);
+  }
+
   // ---- settings that follow the vault ----
 
   /** Every setting that can follow the vault, whether or not this device lets it. */
   get syncable(): PrefKey[] {
-    return (Object.entries(DEFS) as [PrefKey, Def][]).filter(([key, def]) => def.portable !== false && !DEVICE_ONLY.has(key)).map(([key]) => key);
+    return (Object.entries(DEFS) as [PrefKey, Def][])
+      .filter(([key, def]) => def.portable !== false && !DEVICE_ONLY.has(key))
+      .map(([key]) => key);
   }
 
   /** Whether this setting goes to and comes from the vault on this device. */
   syncs(key: string): key is PrefKey {
     if (!this.v.sync_settings || !this.has(key)) return false;
-    return this.syncable.includes(key) && !this.listOf('sync_skip').includes(key);
+
+    return this.syncable.includes(key) &&
+      !this.listOf('sync_skip').includes(key);
   }
 
   /**
-   * Takes settings another device left in the vault. Each one gets the checks a settings file
-   * gets, and own themes keep their ids so the theme chosen with them is still found. Returns how
-   * many changed. Nothing here is sent back.
+   * Takes settings another device left in the vault.
+   * Each one gets the checks a settings file gets.
    */
   applySynced(values: Record<string, unknown>) {
     let changed = 0;
+
     for (const [key, raw] of Object.entries(values)) {
       if (!this.syncs(key)) continue;
+
       let value = raw;
-      if (key === 'custom_themes') value = this.cleanThemes(raw);
+
+      if (key === 'custom_themes') {
+        value = this.cleanThemes(raw);
+      }
+
       if (key === 'theme_id' && raw === 'system') continue;
-      if (value === undefined || !this.fits(DEFS[key], value) || value === this.v[key]) continue;
+
+      if (
+        value === undefined ||
+        !this.fits(DEFS[key], value) ||
+        value === this.v[key]
+      ) continue;
+
       (this.v as any)[key] = value;
       changed++;
     }
+
     if (changed) this.persist();
+
     return changed;
   }
 
   private cleanThemes(raw: unknown): string | undefined {
     if (typeof raw !== 'string') return undefined;
     if (!raw) return '';
+
     let list: ThemeFile[];
+
     try {
       list = JSON.parse(raw);
     } catch {
       return undefined;
     }
+
     if (!Array.isArray(list)) return undefined;
+
     const clean: ThemeFile[] = [];
+
     for (const theme of list) {
       try {
         const checked = readTheme(themeToText(theme));
-        clean.push(typeof theme.id === 'string' && /^custom_[\w-]{1,40}$/.test(theme.id) ? { ...checked, id: theme.id } : checked);
+
+        clean.push(
+          typeof theme.id === 'string' &&
+          /^custom_[\w-]{1,40}$/.test(theme.id)
+            ? { ...checked, id: theme.id }
+            : checked
+        );
       } catch {
         // A theme that fails the checks stays behind.
       }
     }
+
     return JSON.stringify(clean);
   }
 
@@ -312,7 +399,9 @@ class Prefs {
 
   toggleInList(key: PrefKey, item: string, on: boolean) {
     const list = this.listOf(key).filter((s) => s !== item);
+
     if (on) list.push(item);
+
     this.setList(key, list);
   }
 
@@ -320,6 +409,7 @@ class Prefs {
 
   get customThemes(): ThemeFile[] {
     if (!this.v.custom_themes) return [];
+
     try {
       return JSON.parse(this.v.custom_themes);
     } catch {
@@ -337,98 +427,163 @@ class Prefs {
 
   saveTheme(theme: ThemeFile) {
     const others = this.customThemes.filter((t) => t.id !== theme.id);
-    this.set('custom_themes', JSON.stringify([...others, theme]));
+
+    this.set(
+      'custom_themes',
+      JSON.stringify([...others, theme])
+    );
   }
 
   deleteTheme(id: string) {
-    this.set('custom_themes', JSON.stringify(this.customThemes.filter((t) => t.id !== id)));
-    if (this.v.theme_id === id) this.set('theme_id', DEFAULT_THEME);
+    this.set(
+      'custom_themes',
+      JSON.stringify(this.customThemes.filter((t) => t.id !== id))
+    );
+
+    if (this.v.theme_id === id) {
+      this.set('theme_id', DEFAULT_THEME);
+    }
   }
 
   // ---- shortcuts ----
 
   get shortcuts(): Record<string, string> {
     const out = { ...DEFAULT_SHORTCUTS };
+
     for (const line of this.v.shortcuts_desktop.split('\n')) {
       const at = line.indexOf('=');
-      if (at > 0) out[line.slice(0, at)] = line.slice(at + 1);
+
+      if (at > 0) {
+        out[line.slice(0, at)] = line.slice(at + 1);
+      }
     }
+
     return out;
   }
 
   /** One chord does one thing, so setting it takes it away from whatever had it. */
   setShortcut(action: string, chord: string) {
     const all = this.shortcuts;
-    for (const key of Object.keys(all)) if (chord && all[key] === chord) all[key] = '';
+
+    for (const key of Object.keys(all)) {
+      if (chord && all[key] === chord) {
+        all[key] = '';
+      }
+    }
+
     all[action] = chord;
-    this.set('shortcuts_desktop', Object.entries(all).map(([k, v]) => `${k}=${v}`).join('\n'));
+
+    this.set(
+      'shortcuts_desktop',
+      Object.entries(all)
+        .map(([k, v]) => `${k}=${v}`)
+        .join('\n')
+    );
   }
 
   // ---- settings files ----
 
   /** Every customisation as a file. Protection settings are left out on purpose. */
   exportText() {
-    const out: Record<string, unknown> = { format: 'wmpass-settings', version: 1 };
+    const out: Record<string, unknown> = {
+      format: 'wmpass-settings',
+      version: 1
+    };
+
     for (const [key, def] of Object.entries(DEFS) as [PrefKey, Def][]) {
-      if (def.portable !== false) out[key] = this.v[key];
+      if (def.portable !== false) {
+        out[key] = this.v[key];
+      }
     }
+
     return JSON.stringify(out, null, 2);
   }
 
   /**
-   * Applies a settings file, which may have come from anyone. Unknown keys and values this app
-   * does not understand are skipped. Returns how many settings changed.
+   * Applies a settings file, which may have come from anyone.
+   * Unknown keys and values this app does not understand are skipped.
    */
   importText(text: string) {
-    if (text.length > IMPORT_LIMIT) throw new Error('That file is too long to be settings.');
+    if (text.length > IMPORT_LIMIT) {
+      throw new Error('That file is too long to be settings.');
+    }
+
     let json: Record<string, any>;
+
     try {
       json = JSON.parse(text);
     } catch {
       throw new Error('That is not a WM Pass settings file.');
     }
-    if (json?.format !== 'wmpass-settings') throw new Error('That is not a WM Pass settings file.');
+
+    if (json?.format !== 'wmpass-settings') {
+      throw new Error('That is not a WM Pass settings file.');
+    }
+
     const renamed: Record<string, string> = {};
+
     if (typeof json.custom_themes === 'string' && json.custom_themes) {
-      // Themes in the file get the same checks as a theme imported on its own, including a new
-      // id, so a theme the file chooses has to be found under that new id.
       let list: ThemeFile[] = [];
+
       try {
         list = JSON.parse(json.custom_themes);
       } catch {
         list = [];
       }
+
       const incoming: ThemeFile[] = [];
+
       for (const theme of list) {
         try {
           const clean = readTheme(themeToText(theme));
+
           renamed[theme.id] = clean.id;
           incoming.push(clean);
         } catch {
           // A bad theme is skipped like any other bad value.
         }
       }
-      json.custom_themes = JSON.stringify([...this.customThemes.filter((m) => !incoming.some((t) => t.name === m.name)), ...incoming]);
+
+      json.custom_themes = JSON.stringify([
+        ...this.customThemes.filter(
+          (m) => !incoming.some((t) => t.name === m.name)
+        ),
+        ...incoming
+      ]);
     }
-    if (renamed[json.theme_id]) json.theme_id = renamed[json.theme_id];
-    if (json.theme_id === 'system') delete json.theme_id;
+
+    if (renamed[json.theme_id]) {
+      json.theme_id = renamed[json.theme_id];
+    }
+
+    if (json.theme_id === 'system') {
+      delete json.theme_id;
+    }
+
     let changed = 0;
+
     for (const [key, def] of Object.entries(DEFS) as [PrefKey, Def][]) {
       if (def.portable === false || !(key in json)) continue;
+
       if (this.fits(def, json[key]) && json[key] !== this.v[key]) {
         (this.v as any)[key] = json[key];
         changed++;
       }
     }
+
     this.persist();
+
     return changed;
   }
 
   /** Puts every customisation back. Your own themes and protection settings stay. */
   resetCustomisations() {
     for (const [key, def] of Object.entries(DEFS) as [PrefKey, Def][]) {
-      if (def.portable !== false && key !== 'custom_themes') (this.v as any)[key] = def.value;
+      if (def.portable !== false && key !== 'custom_themes') {
+        (this.v as any)[key] = def.value;
+      }
     }
+
     this.persist();
   }
 }
