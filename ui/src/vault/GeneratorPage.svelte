@@ -11,42 +11,133 @@
   import GenValue from './GenValue.svelte';
   import { ui } from './ui.svelte';
 
+  // Turkish interface translations.
+  // Password generation and clipboard security remain unchanged.
+
+  const TR: Record<string, string> = {
+    'Generator': 'Parola oluşturucu',
+    'the generator': 'parola oluşturucu',
+    'Copy': 'Kopyala',
+    'Save as login': 'Giriş bilgisi olarak kaydet',
+    'Presets': 'Hazır ayarlar',
+    'Password copied.': 'Parola kopyalandı.'
+  };
+
+  const isTurkish = $derived(prefs.language === 'tr');
+
+  function t(text: string): string {
+    return isTurkish ? (TR[text] ?? text) : text;
+  }
+
   const gen = new GenState();
+
   let presets = $state<PresetView[]>([]);
 
   $effect(() => {
     void gen.roll();
-    void pass.presets().then((list) => (presets = list));
+
+    void pass.presets().then(
+      (list) => (presets = list)
+    );
   });
 
   async function copy() {
-    await host().copyText(gen.value, true, prefs.v.clipboard_seconds);
+    await host().copyText(
+      gen.value,
+      true,
+      prefs.v.clipboard_seconds
+    );
+
     const seconds = prefs.v.clipboard_seconds;
-    overlays.toast(seconds > 0 ? `Password copied. Clears in ${seconds} seconds.` : 'Password copied.');
+
+    if (isTurkish) {
+      overlays.toast(
+        seconds > 0
+          ? `Parola kopyalandı. ${seconds} saniye sonra panodan silinecek.`
+          : 'Parola kopyalandı.'
+      );
+    } else {
+      overlays.toast(
+        seconds > 0
+          ? `Password copied. Clears in ${seconds} seconds.`
+          : 'Password copied.'
+      );
+    }
   }
 </script>
 
 <div class="settings-pane scroll">
-  <div class="settings-inner stack" style="gap:14px">
+  <div
+    class="settings-inner stack"
+    style="gap:14px"
+  >
+
     <div class="page-title-row">
-      <h1 class="page-title">Generator</h1>
-      <HelpButton id="screen.generator" title="the generator" />
+      <h1 class="page-title">
+        {t('Generator')}
+      </h1>
+
+      <HelpButton
+        id="screen.generator"
+        title={t('the generator')}
+      />
     </div>
-    <div data-help-anchor="generator.value"><GenValue state={gen} /></div>
+
+    <div data-help-anchor="generator.value">
+      <GenValue state={gen} />
+    </div>
+
     <div class="gap">
-      <Btn label="Copy" variant="primary" icon="content_copy" onclick={copy} />
-      <span data-help-anchor="generator.save" style="display:flex"><Btn label="Save as login" icon="add" onclick={() => ui.add('login', { presetPassword: gen.value })} /></span>
+      <Btn
+        label={t('Copy')}
+        variant="primary"
+        icon="content_copy"
+        onclick={copy}
+      />
+
+      <span
+        data-help-anchor="generator.save"
+        style="display:flex"
+      >
+        <Btn
+          label={t('Save as login')}
+          icon="add"
+          onclick={() =>
+            ui.add(
+              'login',
+              {
+                presetPassword: gen.value
+              }
+            )
+          }
+        />
+      </span>
     </div>
+
     <GenControls state={gen} />
+
     {#if presets.length}
       <div class="form-row">
-        <span class="label">Presets</span>
+        <span class="label">
+          {t('Presets')}
+        </span>
+
         <span class="gap wrap">
           {#each presets as preset (preset.name)}
-            <button type="button" class="chip" onclick={() => { gen.apply(preset); void gen.roll(); }}>{preset.name}</button>
+            <button
+              type="button"
+              class="chip"
+              onclick={() => {
+                gen.apply(preset);
+                void gen.roll();
+              }}
+            >
+              {preset.name}
+            </button>
           {/each}
         </span>
       </div>
     {/if}
+
   </div>
 </div>
