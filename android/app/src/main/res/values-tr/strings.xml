@@ -1,31 +1,37 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="shortcut_search">Ara</string>
-    <string name="shortcut_add">Giriş bilgisi ekle</string>
-    <string name="shortcut_codes">Kodlar</string>
-    <string name="shortcut_generate">Parola oluştur</string>
-
-    <string name="tile_lock">WM Pass\'ı kilitle</string>
-    <string name="tile_panic">Acil kilitleme</string>
-
-    <string name="widget_quick">Hızlı çubuk</string>
-    <string name="widget_quick_description">Seçtiğiniz düğmeler: arama, ekleme, kodlar, parola oluşturucu, güvenlik kontrolü ve kilitleme. Kasanızdaki hiçbir bilgi gösterilmez.</string>
-
-    <string name="widget_status">Kilit durumu</string>
-    <string name="widget_status_description">Kasanın açık olup olmadığını gösterir. Kilitlemek veya açmak için dokunun.</string>
-
-    <string name="widget_health">Güvenlik durumu</string>
-    <string name="widget_health_description">Güvenlik puanınız ve kontrol edilmesi gereken parola sayısı. Hiçbir öğenin adı gösterilmez.</string>
-
-    <string name="widget_backups">Yedekler</string>
-    <string name="widget_backups_description">Her yedekleme konumunun en son ne zaman çalıştığını ve başarısız olup olmadığını gösterir.</string>
-
-    <string name="widget_generator">Parola oluşturucu</string>
-    <string name="widget_generator_description">Yeni bir parola oluşturup kopyalamak için dokunun. Parola ekranda gösterilmez.</string>
-
-    <string name="widget_codes">Kodlar</string>
-    <string name="widget_codes_description">Widget\'larda göster seçeneği açıksa, kasa açıkken tek kullanımlık doğrulama kodlarını gösterir.</string>
-
-    <string name="widget_favorites">Favoriler</string>
-    <string name="widget_favorites_description">Widget\'larda göster seçeneği açıksa, kasa açıkken favorilerinizi gösterir.</string>
-</resources>
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_protection">Koruma</string>
+    <string name="settings_vault">Kasanız</string>
+    <string name="settings_backup_sync">Yedekleme ve eşitleme</string>
+    <string name="settings_tools_customizing">Araçlar ve kişiselleştirme</string>
+    <string name="settings_this_app">Bu uygulama</string>
+    <string name="settings_security">Güvenlik</string>
+    <string name="settings_security_desc">Otomatik kilit, biyometri, zorlama ve acil erişim</string>
+    <string name="settings_hidden_shelf">Gizli raf</string>
+    <string name="settings_hidden_shelf_desc">Öğeleri listelerden ve otomatik doldurmadan gizle</string>
+    <string name="settings_breaches">Veri sızıntıları</string>
+    <string name="settings_breaches_desc">Parolaları ve e-posta adreslerini bilinen sızıntılara karşı kontrol et</string>
+    <string name="settings_health">Güvenlik kontrolleri</string>
+    <string name="settings_health_desc">Listelenecek sorunlar</string>
+    <string name="settings_folders">Klasörler</string>
+    <string name="settings_trash">Çöp kutusu</string>
+    <string name="settings_import">İçe aktar</string>
+    <string name="settings_import_desc">1Password, Bitwarden, Chrome, KeePass ve diğerlerinden</string>
+    <string name="settings_export">Dışa aktar</string>
+    <string name="settings_backups">Yedekler</string>
+    <string name="settings_backups_desc">Zamanlanmış şifreli kopyalar</string>
+    <string name="settings_sync_accounts">Eşitleme ve hesaplar</string>
+    <string name="settings_sync_accounts_desc">Diğer cihazlar, sunucular, Bitwarden ve KeePass</string>
+    <string name="settings_tools">Araçlar</string>
+    <string name="settings_tools_desc">E-posta takma adresleri, geçici gelen kutusu, kullanıcı adları ve karşılaştırma</string>
+    <string name="settings_appearance">Görünüm</string>
+    <string name="settings_appearance_desc">Stil, tema, simgeler, liste ve kayıt ekranı</string>
+    <string name="settings_adding_editing">Ekleme ve düzenleme</string>
+    <string name="settings_adding_editing_desc">Ekleme menüsü, düzenleyici ve parola oluşturucu</string>
+    <string name="settings_keyboard_shortcuts">Klavye kısayolları</string>
+    <string name="settings_keyboard_shortcuts_desc">Bağlı veya eşleştirilmiş klavyeler için</string>
+    <string name="settings_settings_file">Ayarlar dosyası</string>
+    <string name="settings_settings_file_desc">Dışa aktar, içe aktar veya sıfırla</string>
+    <string name="settings_guide">Kılavuz</string>
+    <string name="settings_guide_desc">Ayarların ve ekranların açıklamaları ve tanıtımlar</string>
+    <string name="settings_about">Hakkında</string>
+    <string name="settings_search">Ayarlarda ara</string>
