@@ -11,104 +11,378 @@
   import { overlays } from '../parts/floating.svelte';
   import { tags as tagLook } from '../engine/tags.svelte';
 
+  // Turkish translations for the sidebar.
+  // Original English labels and internal IDs remain unchanged.
+
+  const TR: Record<string, string> = {
+    'Sections': 'Bölümler',
+    'Types': 'Türler',
+    'Folders': 'Klasörler',
+    'Tags': 'Etiketler',
+    'New folder': 'Yeni klasör',
+    'Rename…': 'Yeniden adlandır…',
+    'Remove folder': 'Klasörü kaldır',
+    'Remove': 'Kaldır',
+    'What is in it stays in the vault, in no folder.':
+      'Klasördeki öğeler kasada kalır ancak herhangi bir klasöre bağlı olmaz.',
+
+    'Lock': 'Kilitle',
+    'Settings': 'Ayarlar',
+    'this window': 'bu pencere',
+
+    'All': 'Tümü',
+    'All items': 'Tüm öğeler',
+    'Favourites': 'Favoriler',
+    'Favorites': 'Favoriler',
+    'Codes': 'Kodlar',
+    'Generator': 'Parola oluşturucu',
+    'Health': 'Güvenlik durumu',
+    'Trash': 'Çöp kutusu',
+    'Hidden shelf': 'Gizli raf',
+    'Shelf': 'Gizli raf',
+
+    'Login': 'Giriş bilgisi',
+    'Logins': 'Giriş bilgileri',
+    'Password': 'Parola',
+    'Passwords': 'Parolalar',
+    'Note': 'Not',
+    'Notes': 'Notlar',
+    'Card': 'Kart',
+    'Cards': 'Kartlar',
+    'Identity': 'Kimlik',
+    'Identities': 'Kimlikler',
+    'Recovery': 'Kurtarma',
+    'Document': 'Belge',
+    'Documents': 'Belgeler',
+    'Database': 'Veritabanı',
+    'Databases': 'Veritabanları',
+    'Licence': 'Lisans',
+    'Licences': 'Lisanslar',
+    'API key': 'API anahtarı',
+    'API keys': 'API anahtarları',
+    'SSH key': 'SSH anahtarı',
+    'SSH keys': 'SSH anahtarları',
+    'Wi-Fi': 'Wi-Fi'
+  };
+
+  const isTurkish = $derived(prefs.language === 'tr');
+
+  function t(text: string): string {
+    return isTurkish ? (TR[text] ?? text) : text;
+  }
+
   const entries = $derived(pass.entries);
+
   const kinds = $derived.by(() => {
     const counts = new Map<string, number>();
-    for (const e of entries) counts.set(e.kind, (counts.get(e.kind) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+
+    for (const e of entries) {
+      counts.set(
+        e.kind,
+        (counts.get(e.kind) ?? 0) + 1
+      );
+    }
+
+    return [...counts.entries()].sort(
+      (a, b) => b[1] - a[1]
+    );
   });
+
   const tags = $derived.by(() => {
     const counts = new Map<string, number>();
-    for (const e of entries) for (const t of e.tags) counts.set(t, (counts.get(t) ?? 0) + 1);
-    return [...counts.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+
+    for (const e of entries) {
+      for (const tag of e.tags) {
+        counts.set(
+          tag,
+          (counts.get(tag) ?? 0) + 1
+        );
+      }
+    }
+
+    return [...counts.entries()].sort(
+      (a, b) => a[0].localeCompare(b[0])
+    );
   });
-  const name = $derived(pass.state.kind === 'unlocked' ? pass.state.name : '');
-  const tabs = $derived(prefs.listOf('tabs'));
+
+  const name = $derived(
+    pass.state.kind === 'unlocked'
+      ? pass.state.name
+      : ''
+  );
+
+  const tabs = $derived(
+    prefs.listOf('tabs')
+  );
 
   function count(tab: string) {
-    if (tab === 'all') return entries.length;
-    if (tab === 'favourites') return entries.filter((e) => e.favourite).length;
-    if (tab === 'codes') return entries.filter((e) => e.has_otp).length;
+    if (tab === 'all') {
+      return entries.length;
+    }
+
+    if (tab === 'favourites') {
+      return entries.filter(
+        (e) => e.favourite
+      ).length;
+    }
+
+    if (tab === 'codes') {
+      return entries.filter(
+        (e) => e.has_otp
+      ).length;
+    }
+
     return null;
   }
 
   function folderCount(id: string) {
-    return entries.filter((e) => e.folder === id).length;
+    return entries.filter(
+      (e) => e.folder === id
+    ).length;
   }
 
   function go(section: string) {
-    void ui.guard(() => ui.go(section));
+    void ui.guard(
+      () => ui.go(section)
+    );
   }
 
-  async function folderMenu(event: MouseEvent, id: string, current: string) {
+  async function folderMenu(
+    event: MouseEvent,
+    id: string,
+    current: string
+  ) {
     event.preventDefault();
+
     const choice = await overlays.popup(
       [
-        { id: 'rename', label: 'Rename…' },
-        { id: 'remove', label: 'Remove folder', danger: true },
+        {
+          id: 'rename',
+          label: t('Rename…')
+        },
+        {
+          id: 'remove',
+          label: t('Remove folder'),
+          danger: true
+        }
       ],
       event.clientX,
-      event.clientY,
+      event.clientY
     );
-    if (choice === 'rename') ui.renamingFolder = { id, name: current };
+
+    if (choice === 'rename') {
+      ui.renamingFolder = {
+        id,
+        name: current
+      };
+    }
+
     if (choice === 'remove') {
-      const yes = await overlays.ask({ title: `Remove “${current}”?`, body: 'What is in it stays in the vault, in no folder.', action: 'Remove', danger: true });
-      if (yes) await pass.change('folder.remove', { id });
+      const yes = await overlays.ask({
+        title: isTurkish
+          ? `“${current}” klasörü kaldırılsın mı?`
+          : `Remove “${current}”?`,
+
+        body: t(
+          'What is in it stays in the vault, in no folder.'
+        ),
+
+        action: t('Remove'),
+        danger: true
+      });
+
+      if (yes) {
+        await pass.change(
+          'folder.remove',
+          { id }
+        );
+      }
     }
   }
 </script>
 
-{#snippet item(section: string, icon: IconName, label: string, shown: number | null = null)}
-  <button type="button" class="side-item" aria-current={ui.section === section} onclick={() => go(section)}>
-    <span class="ico"><Icon name={icon} size={18} /></span>
-    <span class="grow ell">{label}</span>
-    {#if prefs.v.sidebar_counts && shown !== null}<span class="count">{shown}</span>{/if}
+{#snippet item(
+  section: string,
+  icon: IconName,
+  label: string,
+  shown: number | null = null
+)}
+  <button
+    type="button"
+    class="side-item"
+    aria-current={ui.section === section}
+    onclick={() => go(section)}
+  >
+    <span class="ico">
+      <Icon
+        name={icon}
+        size={18}
+      />
+    </span>
+
+    <span class="grow ell">
+      {t(label)}
+    </span>
+
+    {#if prefs.v.sidebar_counts && shown !== null}
+      <span class="count">
+        {shown}
+      </span>
+    {/if}
   </button>
 {/snippet}
 
-<aside class="sidebar" style="width:{prefs.v.sidebar_width}px" aria-label="Sections">
-  <div class="top" data-tauri-drag-region></div>
+<aside
+  class="sidebar"
+  style="width:{prefs.v.sidebar_width}px"
+  aria-label={t('Sections')}
+>
+  <div
+    class="top"
+    data-tauri-drag-region
+  ></div>
+
   <nav class="items scroll">
+
     <div data-help-anchor="sidebar.tabs">
       {#each tabs as tab}
         {#if TAB_INFO[tab]}
-          {@render item(tab, TAB_INFO[tab].icon, TAB_INFO[tab].label, count(tab))}
+          {@render item(
+            tab,
+            TAB_INFO[tab].icon,
+            TAB_INFO[tab].label,
+            count(tab)
+          )}
         {/if}
       {/each}
     </div>
 
     {#if prefs.v.sidebar_kinds && kinds.length > 0}
-      <div class="side-title">Types</div>
+      <div class="side-title">
+        {t('Types')}
+      </div>
+
       {#each kinds as [kind, shown]}
-        {@render item(`kind:${kind}`, kindIcon(kind), kindPlural(kind), shown)}
+        {@render item(
+          `kind:${kind}`,
+          kindIcon(kind),
+          kindPlural(kind),
+          shown
+        )}
       {/each}
     {/if}
 
     {#if prefs.v.sidebar_folders}
-      <div class="side-title" data-help-anchor="sidebar.folders">
-        <span>Folders</span>
-        <IconBtn icon="add" label="New folder" size={15} class="tiny" onclick={() => (ui.renamingFolder = { id: '', name: '' })} />
+      <div
+        class="side-title"
+        data-help-anchor="sidebar.folders"
+      >
+        <span>
+          {t('Folders')}
+        </span>
+
+        <IconBtn
+          icon="add"
+          label={t('New folder')}
+          size={15}
+          class="tiny"
+          onclick={() =>
+            (
+              ui.renamingFolder = {
+                id: '',
+                name: ''
+              }
+            )
+          }
+        />
       </div>
+
       {#each pass.folders as folder}
-        <div oncontextmenu={(e) => folderMenu(e, folder.id, folder.name)} role="presentation">
-          {@render item(`folder:${folder.id}`, 'folder', folder.name, folderCount(folder.id))}
+        <div
+          oncontextmenu={(e) =>
+            folderMenu(
+              e,
+              folder.id,
+              folder.name
+            )
+          }
+          role="presentation"
+        >
+          {@render item(
+            `folder:${folder.id}`,
+            'folder',
+            folder.name,
+            folderCount(folder.id)
+          )}
         </div>
       {/each}
     {/if}
 
     {#if prefs.v.sidebar_tags && tags.length > 0}
-      <div class="side-title">Tags</div>
+      <div class="side-title">
+        {t('Tags')}
+      </div>
+
       {#each tags as [tag, shown]}
-        <div oncontextmenu={(e) => { e.preventDefault(); ui.managingTag = tag; }} role="presentation">
-          {@render item(`tag:${tag}`, tagLook.glyph(tag), tag, shown)}
+        <div
+          oncontextmenu={(e) => {
+            e.preventDefault();
+            ui.managingTag = tag;
+          }}
+          role="presentation"
+        >
+          {@render item(
+            `tag:${tag}`,
+            tagLook.glyph(tag),
+            tag,
+            shown
+          )}
         </div>
       {/each}
     {/if}
+
   </nav>
+
   <div class="side-foot">
-    <span class="name ell" title={name}>{pass.child ?? name}</span>
-    <HelpButton id="screen.window" title="this window" />
-    {#if prefs.v.show_lock}<span data-help-anchor="sidebar.lock" style="display:flex"><IconBtn icon="lock" label="Lock" onclick={() => void pass.lock()} /></span>{/if}
-    <span data-help-anchor="sidebar.settings" style="display:flex"><IconBtn icon="settings" label="Settings" on={ui.section.startsWith('settings')} onclick={() => go('settings')} /></span>
+
+    <span
+      class="name ell"
+      title={name}
+    >
+      {pass.child ?? name}
+    </span>
+
+    <HelpButton
+      id="screen.window"
+      title={t('this window')}
+    />
+
+    {#if prefs.v.show_lock}
+      <span
+        data-help-anchor="sidebar.lock"
+        style="display:flex"
+      >
+        <IconBtn
+          icon="lock"
+          label={t('Lock')}
+          onclick={() =>
+            void pass.lock()
+          }
+        />
+      </span>
+    {/if}
+
+    <span
+      data-help-anchor="sidebar.settings"
+      style="display:flex"
+    >
+      <IconBtn
+        icon="settings"
+        label={t('Settings')}
+        on={ui.section.startsWith('settings')}
+        onclick={() => go('settings')}
+      />
+    </span>
+
   </div>
 </aside>
