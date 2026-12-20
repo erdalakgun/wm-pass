@@ -1,5 +1,4 @@
 import type { IconName } from '../engine/icons.svelte';
-import { prefs } from '../engine/prefs.svelte';
 
 export interface PageInfo {
   id: string;
@@ -17,14 +16,16 @@ export interface PageInfo {
   viaDesktop?: boolean;
 }
 
-const EN_GROUPS = [
-  'Protection',
-  'Your vault',
-  'Backup and sync',
-  'Tools and customizing',
-  'This computer',
-  'This app'
-];
+export interface Found {
+  title: string;
+  route: string;
+  words?: string;
+  desktop?: boolean;
+  mac?: boolean;
+}
+
+// Translation data is independent of Svelte and application preferences.
+// This allows Node.js scripts to import this module safely.
 
 const TR: Record<string, string> = {
   'Protection': 'Koruma',
@@ -34,6 +35,7 @@ const TR: Record<string, string> = {
   'This computer': 'Bu bilgisayar',
   'This app': 'Bu uygulama',
 
+  'Settings': 'Ayarlar',
   'Security': 'Güvenlik',
   'Hidden shelf': 'Gizli raf',
   'Breaches': 'Veri sızıntıları',
@@ -74,7 +76,6 @@ const TR: Record<string, string> = {
   'Settings file': 'Ayarlar dosyası',
   'Guide': 'Kılavuz',
   'About': 'Hakkında',
-  'Settings': 'Ayarlar',
 
   'Addresses and names': 'Adresler ve adlar',
   'Passwords': 'Parolalar',
@@ -85,9 +86,6 @@ const TR: Record<string, string> = {
 
   'Email aliases, a throwaway inbox, names and comparing':
     'E-posta takma adresleri, geçici gelen kutusu, adlar ve karşılaştırma',
-
-  'SimpleLogin, addy.io, Firefox Relay, DuckDuckGo':
-    'SimpleLogin, addy.io, Firefox Relay, DuckDuckGo',
 
   'A throwaway address for one sign-up':
     'Tek seferlik kayıt için geçici adres',
@@ -158,7 +156,7 @@ const TR: Record<string, string> = {
   'Fold less used fields': 'Az kullanılan alanları daralt',
   'Start logins with a password': 'Girişleri parolayla başlat',
   'Click a field to copy it': 'Kopyalamak için alana tıkla',
-  'Hide shown secrets after': 'Gösterilen gizli bilgileri şu süre sonunda gizle',
+  'Hide shown secrets after': 'Gösterilen gizli bilgileri süre sonunda gizle',
   'Color digits and symbols': 'Rakamları ve simgeleri renklendir',
   'Old passwords to keep': 'Saklanacak eski parolalar',
 
@@ -179,7 +177,7 @@ const TR: Record<string, string> = {
   'Lock when the computer sleeps': 'Bilgisayar uykuya geçince kilitle',
   'Lock when the window is hidden': 'Pencere gizlenince kilitle',
   'Block screenshots': 'Ekran görüntülerini engelle',
-  'Clear the clipboard after': 'Panoyu şu süre sonunda temizle',
+  'Clear the clipboard after': 'Panoyu süre sonunda temizle',
   'Change it': 'Değiştir',
   'Add a security key': 'Güvenlik anahtarı ekle',
   'Wipe password': 'Silme parolası',
@@ -207,17 +205,39 @@ const TR: Record<string, string> = {
   'Check when WM Pass starts': 'WM Pass açıldığında kontrol et'
 };
 
-function tr(text: string): string {
-  return TR[text] ?? text;
+// Browser language detection.
+// Node.js scripts default to English.
+
+function deviceLanguage(): 'tr' | 'en' {
+  if (typeof navigator === 'undefined') {
+    return 'en';
+  }
+
+  const language = navigator.language || 'en';
+
+  return language.toLowerCase().startsWith('tr')
+    ? 'tr'
+    : 'en';
 }
 
 export function translate(text: string): string {
-  return prefs.language === 'tr' ? tr(text) : text;
+  return deviceLanguage() === 'tr'
+    ? TR[text] ?? text
+    : text;
 }
 
-// Keep group IDs in English so existing filtering and routes remain stable.
-export const GROUPS = EN_GROUPS;
 export const groupTitle = translate;
+
+// Internal group identifiers remain unchanged.
+
+export const GROUPS = [
+  'Protection',
+  'Your vault',
+  'Backup and sync',
+  'Tools and customizing',
+  'This computer',
+  'This app'
+];
 
 const RAW_PAGES: PageInfo[] = [
   { id: 'security', title: 'Security', group: 'Protection', icon: 'shield' },
@@ -269,17 +289,23 @@ const RAW_PAGES: PageInfo[] = [
   { id: 'about', title: 'About', group: 'This app', icon: 'info' }
 ];
 
-// Reactive getters allow a language change without modifying page IDs or groups.
 export const PAGES: PageInfo[] = RAW_PAGES.map((raw) => ({
   ...raw,
+
   get title() {
     return translate(raw.title);
   },
+
   get section() {
-    return raw.section ? translate(raw.section) : undefined;
+    return raw.section
+      ? translate(raw.section)
+      : undefined;
   },
+
   get sub() {
-    return raw.sub ? translate(raw.sub) : undefined;
+    return raw.sub
+      ? translate(raw.sub)
+      : undefined;
   }
 }));
 
@@ -290,9 +316,15 @@ export function pageById(id: string): PageInfo | undefined {
 export function ancestors(id: string): PageInfo[] {
   const out: PageInfo[] = [];
 
-  for (let p = pageById(id)?.parent; p; p = pageById(p)?.parent) {
+  for (
+    let p = pageById(id)?.parent;
+    p;
+    p = pageById(p)?.parent
+  ) {
     const info = pageById(p);
+
     if (!info) break;
+
     out.unshift(info);
   }
 
@@ -308,24 +340,19 @@ export function trail(id: string): string {
     translate('Settings'),
     ...ancestors(id).map((p) => p.title),
     pageById(id)?.title
-  ].filter(Boolean).join(', ');
-}
-
-export interface Found {
-  title: string;
-  route: string;
-  words?: string;
-  desktop?: boolean;
-  mac?: boolean;
+  ]
+    .filter(Boolean)
+    .join(', ');
 }
 
 export function whereOf(found: Found): string {
   const above = ancestors(found.route).map((p) => p.title);
   const page = pageById(found.route);
 
-  const path = page && page.title !== found.title
-    ? [...above, page.title]
-    : above;
+  const path =
+    page && page.title !== found.title
+      ? [...above, page.title]
+      : above;
 
   return path.length
     ? path.join(', ')
@@ -422,10 +449,12 @@ const RAW_SEARCH_INDEX: Found[] = [
 
 export const SEARCH_INDEX: Found[] = RAW_SEARCH_INDEX.map((raw) => ({
   ...raw,
+
   get title() {
     return translate(raw.title);
   },
+
   get words() {
-    return `${raw.words ?? ''} ${tr(raw.title)} ${raw.title}`;
+    return `${raw.words ?? ''} ${TR[raw.title] ?? ''} ${raw.title}`;
   }
 }));
