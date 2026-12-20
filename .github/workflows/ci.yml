@@ -1,3 +1,4 @@
+
 # APK build trigger
 name: CI
 
@@ -83,7 +84,7 @@ jobs:
       - run: cargo install cargo-ndk --locked
       - run: ./gradlew :app:assembleDebug :wear:assembleDebug :app:testDebugUnitTest
         working-directory: android
-        - name: Upload Android APK
+      - name: Upload Android APK
         uses: actions/upload-artifact@v4
         with:
           name: WM-Pass-Android-APK
