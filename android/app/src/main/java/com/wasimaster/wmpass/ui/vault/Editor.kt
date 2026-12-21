@@ -277,7 +277,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
             val resolver = context.contentResolver
             val name = runCatching {
                 resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
-            }.getOrNull() ?: "Attachment"
+            }.getOrNull() ?: "Ek dosya"
             files.add(PendingFile(uri, name, resolver.getType(uri).orEmpty()))
             added.add("files")
         }
@@ -324,7 +324,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
     }
     fun wifiFromCode() {
         shell.scanTarget = { text ->
-            if (!applyWifi(text, fields, title)) shell.notice("That code is not a Wi-Fi network")
+            if (!applyWifi(text, fields, title)) shell.notice("Bu kod bir Wi-Fi ağı değil")
         }
     }
     fun wifiFromPhone() {
@@ -507,7 +507,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
             // The part of the form the step running now writes, so a failure can point at it.
             var step: Any? = null
             try {
-                val finalTitle = title.text.toString().trim().ifEmpty { derived }.ifEmpty { "Untitled" }
+                val finalTitle = title.text.toString().trim().ifEmpty { derived }.ifEmpty { "Adsız" }
                 val plain = fields.filter { !it.spec.secret && it.changed }
                 val newSites = buildList<JsonElement> {
                     sites.forEach { (state, raw) ->
@@ -690,13 +690,13 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
         Column(Modifier.fillMaxSize().imePadding()) {
             if (colors.flat) {
                 androidx.compose.material3.TopAppBar(
-                    title = { Text(if (entryId == null) "New ${kindName(kind).lowercase()}" else "Edit ${kindName(kind).lowercase()}") },
+                    title = { Text(if (entryId == null) "Yeni ${kindName(kind).lowercase()}" else "Düzenle: ${kindName(kind).lowercase()}") },
                     navigationIcon = {
-                        androidx.compose.material3.IconButton(onClick = { leave() }) { Icon(PassIcons.Close, "Close") }
+                        androidx.compose.material3.IconButton(onClick = { leave() }) { Icon(PassIcons.Close, "Kapat") }
                     },
                     actions = {
-                        HelpAction("screen.editor", "the editor")
-                        androidx.compose.material3.TextButton(onClick = { save() }, enabled = ready && !saving && (dirty || entryId == null), modifier = Modifier.helpAnchor("editor.save")) { Text("Save") }
+                        HelpAction("screen.editor", "düzenleyici")
+                        androidx.compose.material3.TextButton(onClick = { save() }, enabled = ready && !saving && (dirty || entryId == null), modifier = Modifier.helpAnchor("editor.save")) { Text("Kaydet") }
                     },
                     colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = colors.ground),
                 )
@@ -713,7 +713,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     androidx.compose.material3.OutlinedTextField(
                         state = title,
                         modifier = Modifier.fillMaxWidth().focusRequester(titleFocus),
-                        label = { Text("Name") },
+                        label = { Text("Ad") },
                         placeholder = if (derived.isNotEmpty()) ({ Text(derived) }) else null,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words).offering(keyboardToken, keyboardActions(null)),
@@ -728,7 +728,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                         if (title.text.isEmpty()) {
                             Text(
-                                derived.ifEmpty { "Name" },
+                                derived.ifEmpty { "Ad" },
                                 color = colors.textLow,
                                 style = MaterialTheme.typography.headlineMedium,
                                 textAlign = TextAlign.Center,
@@ -744,7 +744,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                         )
                     }
                     Text(
-                        if (entryId == null) "New ${kindName(kind).lowercase()}" else kindName(kind),
+                        if (entryId == null) "Yeni ${kindName(kind).lowercase()}" else kindName(kind),
                         color = colors.textMid,
                         style = MaterialTheme.typography.bodyMedium,
                     )
@@ -788,19 +788,19 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                             }
                             if (kind == "wifi") {
                                 Hairline()
-                                AddLine("Fill in from a QR code", PassIcons.QrCodeScanner) { wifiFromCode() }
+                                AddLine("QR koddan doldur", PassIcons.QrCodeScanner) { wifiFromCode() }
                                 Hairline()
-                                AddLine("Pick a network saved on this phone", PassIcons.Wifi) { wifiFromPhone() }
+                                AddLine("Bu telefonda kayıtlı bir ağ seç", PassIcons.Wifi) { wifiFromPhone() }
                             }
                             if (kind == "card") {
                                 Hairline()
-                                AddLine("Scan the card", PassIcons.PhotoCamera) { scanCard() }
+                                AddLine("Kartı tara", PassIcons.PhotoCamera) { scanCard() }
                             }
                         }
                     }
                     if (colors.flat) Spacer(Modifier.height(8.dp))
                     if (detailRows.isNotEmpty()) {
-                        EditorFold("details", "Other details", detailRows.joinToString(", ") { it.spec.label }, false, opensFor = detailRows.any { it === errorAt }) {
+                        EditorFold("details", "Diğer ayrıntılar", detailRows.joinToString(", ") { it.spec.label }, false, opensFor = detailRows.any { it === errorAt }) {
                             detailRows.forEachIndexed { index, field ->
                                 if (index > 0) Hairline()
                                 fieldEditor(field)
@@ -813,20 +813,20 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                         val appNames = apps.map { com.wasimaster.wmpass.system.Trust.labelOf(context, appPackage(it)) }
                         val offered = related?.let { it.sites + it.apps.map { app -> app.label } }.orEmpty()
                         val summary = (listOf(firstWebsite).filter { it.isNotEmpty() } + appNames).joinToString(", ").ifEmpty { null }
-                            ?: offered.take(3).joinToString(", ").takeIf { it.isNotEmpty() }?.let { "Suggests $it" }
-                        EditorFold("sites", "Websites and apps", summary, false) {
+                            ?: offered.take(3).joinToString(", ").takeIf { it.isNotEmpty() }?.let { "Önerilen: $it" }
+                        EditorFold("sites", "Web siteleri ve uygulamalar", summary, false) {
                             sites.forEachIndexed { index, (state, _) ->
                                 if (index > 0) Hairline()
                                 if (colors.flat) {
                                     androidx.compose.material3.OutlinedTextField(
                                         state = state,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                        label = { Text("Website") },
-                                        placeholder = { Text("example.com") },
+                                        label = { Text("Web sitesi") },
+                                        placeholder = { Text("ornek.com") },
                                         lineLimits = TextFieldLineLimits.SingleLine,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                                         trailingIcon = if (sites.size > 1 || state.text.isNotEmpty()) {
-                                            { RowIconButton(PassIcons.Close, "Remove website") { sites.removeAt(index) } }
+                                            { RowIconButton(PassIcons.Close, "Web sitesini kaldır") { sites.removeAt(index) } }
                                         } else {
                                             null
                                         },
@@ -836,7 +836,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                     Icon(PassIcons.Language, null, tint = colors.textMid, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(14.dp))
                                     Box(Modifier.weight(1f).heightIn(min = 40.dp), contentAlignment = Alignment.CenterStart) {
-                                        if (state.text.isEmpty()) Text("example.com", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
+                                        if (state.text.isEmpty()) Text("ornek.com", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
                                         BasicTextField(
                                             state,
                                             Modifier.fillMaxWidth(),
@@ -847,7 +847,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                         )
                                     }
                                     if (sites.size > 1 || state.text.isNotEmpty()) {
-                                        RowIconButton(PassIcons.Close, "Remove website") { sites.removeAt(index) }
+                                        RowIconButton(PassIcons.Close, "Web sitesini kaldır") { sites.removeAt(index) }
                                     }
                                 }
                             }
@@ -856,16 +856,16 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                 AppRow(appPackage(raw)) { apps.remove(raw) }
                                 Hairline()
                             }
-                            AddLine("Add a website") { sites.add(TextFieldState() to null) }
+                            AddLine("Web sitesi ekle") { sites.add(TextFieldState() to null) }
                             Hairline()
-                            AddLine("Add an app") { sheet = "app" }
+                            AddLine("Uygulama ekle") { sheet = "app" }
                             val offer = related
                             AnimatedVisibility(offer != null && (offer.sites.isNotEmpty() || offer.apps.isNotEmpty())) {
                                 Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 14.dp)) {
                                     Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(PassIcons.AutoAwesome, null, tint = colors.textMid, modifier = Modifier.size(16.dp))
                                         Spacer(Modifier.width(6.dp))
-                                        Text("Goes with this login", color = colors.textMid, style = MaterialTheme.typography.labelLarge)
+                                        Text("Bu girişle eşleşenler", color = colors.textMid, style = MaterialTheme.typography.labelLarge)
                                     }
                                     FlowRow(
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -882,7 +882,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     // Passkeys are made by the site, so they are shown here but cannot be typed in.
                     if (kind == "login") {
                         val keys = detail?.passkeys.orEmpty()
-                        EditorFold("passkeys", "Passkeys", if (keys.isEmpty()) "None" else "${keys.size}", false) {
+                        EditorFold("passkeys", "Geçiş anahtarları", if (keys.isEmpty()) "Yok" else "${keys.size}", false) {
                             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 keys.forEach { key ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -890,12 +890,12 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                         Spacer(Modifier.width(12.dp))
                                         Column(Modifier.weight(1f)) {
                                             Text(key.rpId, color = colors.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                                            Text(listOf(key.userName, if (key.createdMs > 0) "made ${whenText(key.createdMs)}" else "").filter { it.isNotEmpty() }.joinToString(", "), color = colors.textMid, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                                            Text(listOf(key.userName, if (key.createdMs > 0) "oluşturuldu: ${whenText(key.createdMs)}" else "").filter { it.isNotEmpty() }.joinToString(", "), color = colors.textMid, style = MaterialTheme.typography.bodySmall, maxLines = 1)
                                         }
                                     }
                                 }
                                 Text(
-                                    "A site adds a passkey when you create one there with WM Pass as your passkey provider, on Android 14 and up. A passkey cannot be typed in, copied or changed, since its private half never leaves WM Pass.",
+                                    "Android 14 ve üzeri cihazlarda geçiş anahtarı sağlayıcınız olarak WM Pass seçiliyse, bir site yeni geçiş anahtarı oluşturduğunda buraya ekler. Özel bölümü WM Pass dışına çıkmadığı için geçiş anahtarı elle yazılamaz, kopyalanamaz veya değiştirilemez.",
                                     color = colors.textLow,
                                     style = MaterialTheme.typography.bodySmall,
                                 )
@@ -904,31 +904,31 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     }
                     val otpShown = kind == "otp" || otpOpen || detail?.otp != null || "otp" in added || "otp" in opened
                     if (kind == "login" || kind == "otp") Appear(otpShown) {
-                        EditorFold("otp", "One-time code", if (detail?.otp != null) "Saved" else null, kind == "otp" || otpOpen || "otp" in added, opensFor = errorAt == "otp") {
+                        EditorFold("otp", "Tek kullanımlık kod", if (detail?.otp != null) "Kaydedildi" else null, kind == "otp" || otpOpen || "otp" in added, opensFor = errorAt == "otp") {
                             Box {
                                 if (colors.flat) {
                                     androidx.compose.material3.OutlinedTextField(
                                         state = otpSeed,
                                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                        label = { Text("Setup key or otpauth link") },
-                                        placeholder = { Text(if (detail?.otp != null) "Saved. Type to replace" else "JBSWY3DPEHPK3PXP") },
+                                        label = { Text("Kurulum anahtarı veya otpauth bağlantısı") },
+                                        placeholder = { Text(if (detail?.otp != null) "Kaydedildi. Değiştirmek için yazın" else "JBSWY3DPEHPK3PXP") },
                                         textStyle = TextStyle(fontFamily = MonoFamily, fontSize = 16.sp),
                                         lineLimits = TextFieldLineLimits.SingleLine,
                                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                                         trailingIcon = {
-                                            RowIconButton(PassIcons.QrCodeScanner, "Scan a QR code", tint = colors.primary) {
+                                            RowIconButton(PassIcons.QrCodeScanner, "QR kod tara", tint = colors.primary) {
                                                 shell.scanTarget = { uri -> otpSeed.setTextAndPlaceCursorAtEnd(uri) }
                                             }
                                         },
                                     )
                                 } else
                                 Column(Modifier.padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 12.dp)) {
-                                    Text("Setup key or otpauth link", color = colors.textLow, style = MaterialTheme.typography.labelMedium)
+                                    Text("Kurulum anahtarı veya otpauth bağlantısı", color = colors.textLow, style = MaterialTheme.typography.labelMedium)
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.weight(1f).heightIn(min = 44.dp), contentAlignment = Alignment.CenterStart) {
                                             if (otpSeed.text.isEmpty()) {
                                                 Text(
-                                                    if (detail?.otp != null) "Saved. Type to replace it" else "JBSWY3DPEHPK3PXP",
+                                                    if (detail?.otp != null) "Kaydedildi. Değiştirmek için yazın" else "JBSWY3DPEHPK3PXP",
                                                     color = colors.textLow,
                                                     style = MaterialTheme.typography.bodyLarge,
                                                 )
@@ -943,7 +943,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                             )
                                         }
                                         Spacer(Modifier.width(8.dp))
-                                        RowIconButton(PassIcons.QrCodeScanner, "Scan a QR code", tint = colors.primary) {
+                                        RowIconButton(PassIcons.QrCodeScanner, "QR kod tara", tint = colors.primary) {
                                             shell.scanTarget = { uri -> otpSeed.setTextAndPlaceCursorAtEnd(uri) }
                                         }
                                     }
@@ -954,19 +954,19 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     }
                     val notesShown = detail?.hasNotes == true || notes.text.isNotEmpty() || "notes" in added || "notes" in opened
                     if (kind != "note") Appear(notesShown) {
-                        EditorFold("notes", "Notes", if (detail?.hasNotes == true) "Saved" else null, "notes" in added, opensFor = errorAt == "notes") {
+                        EditorFold("notes", "Notlar", if (detail?.hasNotes == true) "Kaydedildi" else null, "notes" in added, opensFor = errorAt == "notes") {
                             if ((notesLoaded || detail?.hasNotes != true) && colors.flat) {
                                 if (!notesLoaded) notesLoaded = true
                                 androidx.compose.material3.OutlinedTextField(
                                     state = notes,
                                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                                    label = { Text("Notes") },
+                                    label = { Text("Notlar") },
                                     lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3),
                                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                                 )
                             } else if (notesLoaded) {
                                 Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp).heightIn(min = 54.dp)) {
-                                    if (notes.text.isEmpty()) Text("Anything worth remembering", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
+                                    if (notes.text.isEmpty()) Text("Hatırlamaya değer notlar", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
                                     BasicTextField(
                                         notes,
                                         Modifier.fillMaxWidth(),
@@ -976,7 +976,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                     )
                                 }
                             } else {
-                                AddLine(if (detail?.hasNotes == true) "Edit notes" else "Add notes", if (detail?.hasNotes == true) PassIcons.Edit else PassIcons.Add) {
+                                AddLine(if (detail?.hasNotes == true) "Notları düzenle" else "Not ekle", if (detail?.hasNotes == true) PassIcons.Edit else PassIcons.Add) {
                                     val existing = detail
                                     scope.launch {
                                         if (existing?.hasNotes == true) {
@@ -993,7 +993,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                     }
                     val customCount = customs.count { !it.remove }
                     Appear(customCount > 0 || "custom" in added || "custom" in opened) {
-                        EditorFold("custom", "Custom fields", if (customCount == 0) null else "$customCount", "custom" in added, opensFor = customs.any { it === errorAt }) {
+                        EditorFold("custom", "Özel alanlar", if (customCount == 0) null else "$customCount", "custom" in added, opensFor = customs.any { it === errorAt }) {
                             val first = customs.indexOfFirst { !it.remove }
                             customs.forEachIndexed { index, custom ->
                                 // New ones grow in and removed ones fold away, rather than jumping.
@@ -1012,77 +1012,77 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                 }
                             }
                             if (customCount > 0) Hairline()
-                            AddLine("Add a text field", PassIcons.TextFields) { customs.add(EditCustom(null, false)) }
+                            AddLine("Metin alanı ekle", PassIcons.TextFields) { customs.add(EditCustom(null, false)) }
                             Hairline()
-                            AddLine("Add a secret field", PassIcons.Password) { customs.add(EditCustom(null, true)) }
+                            AddLine("Gizli alan ekle", PassIcons.Password) { customs.add(EditCustom(null, true)) }
                         }
                     }
                     if (kind == "login") Appear(questions.isNotEmpty() || "questions" in added || "questions" in opened) {
-                        EditorFold("questions", "Security questions", if (questions.isEmpty()) null else "${questions.size}", "questions" in added, opensFor = questions.any { it === errorAt }) {
+                        EditorFold("questions", "Güvenlik soruları", if (questions.isEmpty()) null else "${questions.size}", "questions" in added, opensFor = questions.any { it === errorAt }) {
                             questions.forEachIndexed { index, q ->
                                 if (index > 0) Hairline()
                                 Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-                                    PlainField(q.question, "Question")
+                                    PlainField(q.question, "Soru")
                                     Spacer(Modifier.height(8.dp))
-                                    PlainField(q.answer, if (q.index != null) "Saved. Type to replace the answer" else "Answer", mono = true)
+                                    PlainField(q.answer, if (q.index != null) "Kaydedildi. Yanıtı değiştirmek için yazın" else "Yanıt", mono = true)
                                 }
                                 FieldError(error.takeIf { errorAt === q })
                             }
                             if (questions.isNotEmpty()) Hairline()
-                            AddLine("Add a question") { questions.add(EditQuestion(null, "")) }
+                            AddLine("Soru ekle") { questions.add(EditQuestion(null, "")) }
                         }
                     }
                     val hasPasswordField = fields.any { it.spec.input == "password" }
                     Appear(hasPasswordField && (remindDays != null || "reminder" in added)) {
-                        EditorFold("reminder", "Change reminder", remindDays?.let { "Every $it days" } ?: "Off", "reminder" in added) {
+                        EditorFold("reminder", "Değişiklik hatırlatıcısı", remindDays?.let { "Her $it günde bir" } ?: "Kapalı", "reminder" in added) {
                             FlowRow(
                                 Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Pill("Off", remindDays == null) { remindDays = null }
-                                listOf(30, 90, 180, 365).forEach { days -> Pill("Every $days days", remindDays == days) { remindDays = days } }
+                                Pill("Kapalı", remindDays == null) { remindDays = null }
+                                listOf(30, 90, 180, 365).forEach { days -> Pill("Her $days günde bir", remindDays == days) { remindDays = days } }
                             }
                         }
                     }
                     Appear(links.isNotEmpty() || "links" in added) {
                         val everything by Pass.entries.collectAsStateWithLifecycle()
-                        EditorFold("links", "Linked items", if (links.isEmpty()) null else "${links.size}", "links" in added) {
+                        EditorFold("links", "Bağlı kayıtlar", if (links.isEmpty()) null else "${links.size}", "links" in added) {
                             links.toList().forEach { linked ->
                                 val other = everything.firstOrNull { it.id == linked }
                                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     SiteTile(other?.title.orEmpty(), other?.site, other?.kind.orEmpty(), size = 34.dp, label = other?.color, icon = other?.icon)
                                     Spacer(Modifier.width(14.dp))
-                                    Text(other?.title ?: "An item no longer here", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                    RowIconButton(PassIcons.Close, "Unlink") { links.remove(linked) }
+                                    Text(other?.title ?: "Artık burada olmayan bir kayıt", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    RowIconButton(PassIcons.Close, "Bağlantıyı kaldır") { links.remove(linked) }
                                 }
                                 Hairline()
                             }
-                            AddLine("Link another item") { sheet = "link" }
+                            AddLine("Başka bir kayıt bağla") { sheet = "link" }
                         }
                     }
                     Appear(files.isNotEmpty()) {
-                        EditorFold("files", "Files to attach", "${files.size}", true, opensFor = files.any { it === errorAt }) {
+                        EditorFold("files", "Eklenecek dosyalar", "${files.size}", true, opensFor = files.any { it === errorAt }) {
                             files.toList().forEach { file ->
                                 Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Icon(if (file.mime.startsWith("image/")) PassIcons.Image else PassIcons.AttachFile, null, tint = colors.textMid, modifier = Modifier.size(20.dp))
                                     Spacer(Modifier.width(14.dp))
                                     Text(file.name, color = colors.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, modifier = Modifier.weight(1f))
-                                    RowIconButton(PassIcons.Close, "Leave out ${file.name}") { files.remove(file) }
+                                    RowIconButton(PassIcons.Close, "Çıkar: ${file.name}") { files.remove(file) }
                                 }
                                 FieldError(error.takeIf { errorAt === file })
                                 Hairline()
                             }
-                            AddLine("Attach another file") { pickFile.launch(arrayOf("*/*")) }
+                            AddLine("Başka bir dosya ekle") { pickFile.launch(arrayOf("*/*")) }
                         }
                     }
-                    EditorFold("organise", "Organize", "Folder, tags, icon, color and favorite", false) {
+                    EditorFold("organise", "Düzenle", "Klasör, etiketler, simge, renk ve favori", false) {
                         val folders by Pass.folders.collectAsStateWithLifecycle()
-                        OptionLine(PassIcons.Folder, "Folder", folders.firstOrNull { it.id == folder }?.name ?: "None") { sheet = "folder" }
+                        OptionLine(PassIcons.Folder, "Klasör", folders.firstOrNull { it.id == folder }?.name ?: "Yok") { sheet = "folder" }
                         Hairline(inset = 58.dp)
-                        OptionLine(PassIcons.Sell, "Tags", if (tags.isEmpty()) "None" else tags.joinToString(", ")) { sheet = "tags" }
+                        OptionLine(PassIcons.Sell, "Etiketler", if (tags.isEmpty()) "Yok" else tags.joinToString(", ")) { sheet = "tags" }
                         Hairline(inset = 58.dp)
-                        OptionLine(PassIcons.Image, "Icon", if (icon == null) "Automatic" else "Your choice") { sheet = "icon" }
+                        OptionLine(PassIcons.Image, "Simge", if (icon == null) "Otomatik" else "Seçiminiz") { sheet = "icon" }
                         Hairline(inset = 58.dp)
                         Row(
                             Modifier
@@ -1093,7 +1093,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                         ) {
                             Icon(PassIcons.Palette, null, tint = colors.textMid, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(18.dp))
-                            Text("Color", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text("Renk", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             val hue = color?.toFloatOrNull()
                             if (hue != null) {
                                 Box(
@@ -1103,7 +1103,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                                         .background(Brush.linearGradient(listOf(oklch(0.70f, 0.14f, hue), oklch(0.52f, 0.15f, hue + 28f)))),
                                 )
                             } else {
-                                Text("From the site", color = colors.textMid, style = MaterialTheme.typography.bodyMedium)
+                                Text("Siteden", color = colors.textMid, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
                         Hairline(inset = 58.dp)
@@ -1116,13 +1116,13 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                         ) {
                             Icon(if (favourite) PassIcons.StarFilled else PassIcons.Star, null, tint = if (favourite) colors.warn else colors.textMid, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(18.dp))
-                            Text("Favorite", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                            Text("Favori", color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                             PassSwitch(favourite) { favourite = it }
                         }
                     }
                     // Everything an item can also hold waits behind one line instead of a stack of empty sections.
                     if (!colors.flat) Spacer(Modifier.height(10.dp)) else Spacer(Modifier.height(8.dp))
-                    GroupCard(plain = true) { AddLine("Add more", PassIcons.Add) { sheet = "more" } }
+                    GroupCard(plain = true) { AddLine("Daha fazla ekle", PassIcons.Add) { sheet = "more" } }
                 }
                 Spacer(Modifier.height(24.dp))
             }
@@ -1139,64 +1139,64 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
                         modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 8.dp),
                     )
                 }
-                PrimaryButton(if (entryId == null) "Save" else "Save changes", Modifier.fillMaxWidth().helpAnchor("editor.save"), enabled = ready && !saving && (dirty || entryId == null)) { save() }
+                PrimaryButton(if (entryId == null) "Kaydet" else "Değişiklikleri kaydet", Modifier.fillMaxWidth().helpAnchor("editor.save"), enabled = ready && !saving && (dirty || entryId == null)) { save() }
             }
         }
         if (!colors.flat) {
             Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-                GlassCircle(PassIcons.Close, "Close") { leave() }
-                HelpAction("screen.editor", "the editor", Modifier.align(Alignment.CenterEnd), tint = colors.text)
+                GlassCircle(PassIcons.Close, "Kapat") { leave() }
+                HelpAction("screen.editor", "düzenleyici", Modifier.align(Alignment.CenterEnd), tint = colors.text)
             }
         }
     }
 
     when (sheet) {
-        "more" -> PassSheet({ sheet = null }, "Add to this item") {
+        "more" -> PassSheet({ sheet = null }, "Bu kayda ekle") {
             fun pick(action: () -> Unit) {
                 sheet = null
                 action()
             }
             if (kind == "otp") {
-                SheetRow(PassIcons.Person, "Username and password", "Keeps the code, and adds the login it belongs to") { pick { becomeLogin() } }
+                SheetRow(PassIcons.Person, "Kullanıcı adı ve şifre", "Kodu korur ve ait olduğu giriş bilgilerini ekler") { pick { becomeLogin() } }
             }
             if (kind == "login" && !(otpOpen || detail?.otp != null || "otp" in added)) {
-                SheetRow(PassIcons.Pin, "One-time code", "A setup key or QR code from the site") { pick { added.add("otp") } }
+                SheetRow(PassIcons.Pin, "Tek kullanımlık kod", "Siteden alınan kurulum anahtarı veya QR kod") { pick { added.add("otp") } }
             }
             if (kind != "note" && !(detail?.hasNotes == true || notes.text.isNotEmpty() || "notes" in added)) {
-                SheetRow(PassIcons.StickyNote2, "Notes", "Anything worth remembering, kept encrypted") { pick { added.add("notes") } }
+                SheetRow(PassIcons.StickyNote2, "Notlar", "Hatırlamaya değer bilgiler, şifreli saklanır") { pick { added.add("notes") } }
             }
-            SheetRow(PassIcons.TextFields, "Text field", "A name and a value you can see") {
+            SheetRow(PassIcons.TextFields, "Metin alanı", "Görünür bir ad ve değer") {
                 pick {
                     customs.add(EditCustom(null, false))
                     added.add("custom")
                 }
             }
-            SheetRow(PassIcons.Password, "Secret field", "Hidden until you tap to show it") {
+            SheetRow(PassIcons.Password, "Gizli alan", "Göstermek için dokunana kadar gizli kalır") {
                 pick {
                     customs.add(EditCustom(null, true))
                     added.add("custom")
                 }
             }
             if (kind == "login") {
-                SheetRow(PassIcons.Help, "Security question", "A question the site asks, and your answer") {
+                SheetRow(PassIcons.Help, "Güvenlik sorusu", "Sitenin sorduğu soru ve yanıtınız") {
                     pick {
                         questions.add(EditQuestion(null, ""))
                         added.add("questions")
                     }
                 }
-                SheetRow(PassIcons.Widgets, "App", "Fill this login in an Android app too") { sheet = "app" }
+                SheetRow(PassIcons.Widgets, "Uygulama", "Bu giriş bilgilerini bir Android uygulamasında da doldur") { sheet = "app" }
             }
-            SheetRow(PassIcons.AttachFile, "File", "Kept encrypted with the item") { pick { pickFile.launch(arrayOf("*/*")) } }
-            SheetRow(PassIcons.Link, "Link to another item", "Such as a card to the bank's login") {
+            SheetRow(PassIcons.AttachFile, "Dosya", "Kayıtla birlikte şifreli olarak saklanır") { pick { pickFile.launch(arrayOf("*/*")) } }
+            SheetRow(PassIcons.Link, "Başka bir kayda bağla", "Örneğin bir kartı banka girişine bağlamak gibi") {
                 added.add("links")
                 sheet = "link"
             }
             if (fields.any { it.spec.input == "password" } && remindDays == null && "reminder" !in added) {
-                SheetRow(PassIcons.Snooze, "Change reminder", "A nudge to change the password now and then") { pick { added.add("reminder") } }
+                SheetRow(PassIcons.Snooze, "Değişiklik hatırlatıcısı", "Ara sıra şifreyi değiştirmeniz için hatırlatma") { pick { added.add("reminder") } }
             }
         }
         "app" -> AppPickerSheet({ sheet = null }) { pkg, label -> addApp(pkg, label) }
-        "link" -> PassSheet({ sheet = null }, "Link to") {
+        "link" -> PassSheet({ sheet = null }, "Bağla") {
             val everything by Pass.entries.collectAsStateWithLifecycle()
             everything.filter { it.id != entryId }.take(80).forEach { other ->
                 SheetRow(com.wasimaster.wmpass.ui.parts.kindIcon(other.kind), other.title, other.subtitle.ifEmpty { null }, selected = other.id in links) {
@@ -1232,7 +1232,7 @@ fun EditorScreen(entryId: String?, newKind: String?, presetTitle: String = "") {
         }
     }
     if (askDiscard) {
-        ConfirmSheet("Discard changes?", "Your edits to this item will be lost.", "Discard", onDismiss = { askDiscard = false }) {
+        ConfirmSheet("Değişiklikler iptal edilsin mi?", "Bu kayıtta yaptığınız düzenlemeler kaybolacak.", "İptal et", onDismiss = { askDiscard = false }) {
             shell.nav.popBackStack()
         }
     }
@@ -1288,7 +1288,7 @@ private fun EditorFold(key: String, title: String, summary: String?, startOpen: 
             }
             Icon(
                 PassIcons.ExpandMore,
-                if (open) "Fold $title" else "Open $title",
+                if (open) "Kapat: $title" else "Aç: $title",
                 tint = colors.textMid,
                 modifier = Modifier.graphicsLayer { rotationZ = turn },
             )
@@ -1354,7 +1354,7 @@ private fun AppRow(pkg: String, onRemove: () -> Unit) {
             Text(label, color = colors.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
             if (label != pkg) Text(pkg, color = colors.textMid, style = MaterialTheme.typography.bodySmall, maxLines = 1)
         }
-        RowIconButton(PassIcons.Close, "Remove $label", onClick = onRemove)
+        RowIconButton(PassIcons.Close, "Kaldır: $label", onClick = onRemove)
     }
 }
 
@@ -1397,14 +1397,14 @@ private fun AppPickerSheet(onDismiss: () -> Unit, onPick: (String, String) -> Un
                 .sortedBy { it.second.lowercase() }
         }
     }
-    PassSheet(onDismiss, "Choose an app") {
-        SheetField(query, "Search apps")
+    PassSheet(onDismiss, "Uygulama seç") {
+        SheetField(query, "Uygulamalarda ara")
         Spacer(Modifier.height(10.dp))
         val typed = query.text.toString().trim()
         val shown = all?.filter { (pkg, label) -> typed.isEmpty() || label.contains(typed, true) || pkg.contains(typed, true) }
         when {
-            shown == null -> Text("Looking at your apps…", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
-            shown.isEmpty() -> Text("No app matches “$typed”.", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
+            shown == null -> Text("Uygulamalarınıza bakılıyor…", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
+            shown.isEmpty() -> Text("“$typed” ile eşleşen uygulama yok.", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(8.dp))
             else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 480.dp)) {
                 items(shown.size, key = { shown[it].first }) { index ->
                     val (pkg, label) = shown[index]
@@ -1588,7 +1588,7 @@ private fun FieldEditor(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(spec.label, color = colors.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                Text(field.millis?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) } ?: "Not set", color = colors.textMid, style = MaterialTheme.typography.bodyMedium)
+                Text(field.millis?.let { java.text.DateFormat.getDateInstance().format(java.util.Date(it)) } ?: "Ayarlanmadı", color = colors.textMid, style = MaterialTheme.typography.bodyMedium)
             }
             if (picking) {
                 val state = rememberDatePickerState(initialSelectedDateMillis = field.millis)
@@ -1598,13 +1598,13 @@ private fun FieldEditor(
                         TextButton({
                             field.millis = state.selectedDateMillis
                             picking = false
-                        }) { Text("Set") }
+                        }) { Text("Ayarla") }
                     },
                     dismissButton = {
                         TextButton({
                             field.millis = null
                             picking = false
-                        }) { Text("Clear") }
+                        }) { Text("Temizle") }
                     },
                 ) { DatePicker(state) }
             }
@@ -1616,11 +1616,11 @@ private fun FieldEditor(
                 val actions: @Composable () -> Unit = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isSecret && !multiline && field.loaded && field.text.text.isNotEmpty()) {
-                            RowIconButton(if (field.showing) PassIcons.VisibilityOff else PassIcons.Visibility, if (field.showing) "Hide" else "Show") { field.showing = !field.showing }
+                            RowIconButton(if (field.showing) PassIcons.VisibilityOff else PassIcons.Visibility, if (field.showing) "Gizle" else "Göster") { field.showing = !field.showing }
                         }
-                        if (spec.input == "password") RowIconButton(PassIcons.Casino, "Generate", tint = colors.primary, onClick = onGenerate)
-                        if (onAlias != null) RowIconButton(PassIcons.AlternateEmail, "Use an alias", tint = colors.primary, onClick = onAlias)
-                        if (onSsh != null) RowIconButton(PassIcons.Casino, "Generate a key", tint = colors.primary, onClick = onSsh)
+                        if (spec.input == "password") RowIconButton(PassIcons.Casino, "Oluştur", tint = colors.primary, onClick = onGenerate)
+                        if (onAlias != null) RowIconButton(PassIcons.AlternateEmail, "Takma adres kullan", tint = colors.primary, onClick = onAlias)
+                        if (onSsh != null) RowIconButton(PassIcons.Casino, "Anahtar oluştur", tint = colors.primary, onClick = onSsh)
                     }
                 }
                 when {
@@ -1641,7 +1641,7 @@ private fun FieldEditor(
                     ) {
                         Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                             Text(spec.label, color = colors.textMid, style = MaterialTheme.typography.bodySmall)
-                            Text("Saved. Tap to change", color = colors.text, style = MaterialTheme.typography.bodyLarge)
+                            Text("Kaydedildi. Değiştirmek için dokunun", color = colors.text, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                     isSecret && !multiline -> androidx.compose.material3.OutlinedSecureTextField(
@@ -1683,7 +1683,7 @@ private fun FieldEditor(
                     Box(Modifier.weight(1f).heightIn(min = 42.dp), contentAlignment = Alignment.CenterStart) {
                         if (isSecret && !field.loaded) {
                             Text(
-                                "••••••••••••  Tap to change",
+                                "••••••••••••  Değiştirmek için dokunun",
                                 color = colors.textLow,
                                 style = TextStyle(fontFamily = MonoFamily, fontSize = 15.sp),
                                 modifier = Modifier.fillMaxWidth().clickable {
@@ -1698,7 +1698,7 @@ private fun FieldEditor(
                                 },
                             )
                         } else if (isSecret && !multiline) {
-                            if (field.text.text.isEmpty()) Text("Not set", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
+                            if (field.text.text.isEmpty()) Text("Ayarlanmadı", color = colors.textLow, style = MaterialTheme.typography.bodyLarge)
                             BasicSecureTextField(
                                 field.text,
                                 Modifier.fillMaxWidth().secretSemantics(field.text, field.showing),
@@ -1727,23 +1727,23 @@ private fun FieldEditor(
                         Spacer(Modifier.width(6.dp))
                         RowIconButton(
                             if (field.showing) PassIcons.VisibilityOff else PassIcons.Visibility,
-                            if (field.showing) "Hide" else "Show",
+                            if (field.showing) "Gizle" else "Göster",
                         ) { field.showing = !field.showing }
                     }
                     if (spec.input == "password") {
                         Spacer(Modifier.width(6.dp))
-                        RowIconButton(PassIcons.Casino, "Generate", tint = colors.primary) {
+                        RowIconButton(PassIcons.Casino, "Oluştur", tint = colors.primary) {
                             shell.haptics.click()
                             onGenerate()
                         }
                     }
                     if (onAlias != null) {
                         Spacer(Modifier.width(6.dp))
-                        RowIconButton(PassIcons.AlternateEmail, "Use an alias", tint = colors.primary, onClick = onAlias)
+                        RowIconButton(PassIcons.AlternateEmail, "Takma adres kullan", tint = colors.primary, onClick = onAlias)
                     }
                     if (onSsh != null) {
                         Spacer(Modifier.width(6.dp))
-                        RowIconButton(PassIcons.Casino, "Make a new key", tint = colors.primary, onClick = onSsh)
+                        RowIconButton(PassIcons.Casino, "Yeni anahtar oluştur", tint = colors.primary, onClick = onSsh)
                     }
                 }
                 if (spec.input == "password" && field.loaded && field.text.text.isNotEmpty()) {
@@ -1756,13 +1756,13 @@ private fun FieldEditor(
 }
 
 private fun hintOf(spec: FieldView): String = when (spec.key) {
-    "username" -> "Email or username"
-    "email" -> "name@example.com"
-    "phone" -> "+1 555 0100"
-    "host" -> "db.example.com"
+    "username" -> "E-posta veya kullanıcı adı"
+    "email" -> "ad@ornek.com"
+    "phone" -> "+90 555 000 0000"
+    "host" -> "db.ornek.com"
     "port" -> "5432"
-    "ssid" -> "Network name"
-    else -> "Not set"
+    "ssid" -> "Ağ adı"
+    else -> "Ayarlanmadı"
 }
 
 private fun keyboardFor(spec: FieldView): KeyboardOptions = when (spec.input) {
@@ -1793,7 +1793,7 @@ private fun LiveStrength(field: TextFieldState, context: List<String>) {
         StrengthBar(s.score, Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
         Text(
-            s.warning?.takeIf { it.isNotEmpty() } ?: "Time to crack: ${s.crackSlowHash}",
+            s.warning?.takeIf { it.isNotEmpty() } ?: "Kırılma süresi: ${s.crackSlowHash}",
             color = if (s.score < 2) colors.danger else colors.textMid,
             style = MaterialTheme.typography.bodySmall,
         )
@@ -1806,11 +1806,11 @@ private fun CustomEditor(entryId: String?, custom: EditCustom) {
     val scope = rememberCoroutineScope()
     Row(Modifier.padding(start = 18.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            PlainField(custom.name, "Name")
+            PlainField(custom.name, "Ad")
             Spacer(Modifier.height(4.dp))
             if (custom.hidden && !custom.loaded) {
                 Text(
-                    "••••••••  Tap to change",
+                    "••••••••  Değiştirmek için dokunun",
                     color = colors.textLow,
                     style = TextStyle(fontFamily = MonoFamily, fontSize = 15.sp),
                     modifier = Modifier.fillMaxWidth().clickable {
@@ -1826,12 +1826,12 @@ private fun CustomEditor(entryId: String?, custom: EditCustom) {
                     },
                 )
             } else {
-                PlainField(custom.value, "Value", mono = custom.hidden)
+                PlainField(custom.value, "Değer", mono = custom.hidden)
             }
         }
         RowIconButton(
             if (custom.hidden) PassIcons.Lock else PassIcons.LockOpen,
-            if (custom.hidden) "Secret field. Tap to show it in the clear" else "Plain field. Tap to make it secret",
+            if (custom.hidden) "Gizli alan. Açık göstermek için dokunun" else "Düz alan. Gizli yapmak için dokunun",
             tint = if (custom.hidden) colors.primary else colors.textMid,
         ) {
             val existing = custom.existing
@@ -1848,7 +1848,7 @@ private fun CustomEditor(entryId: String?, custom: EditCustom) {
                 custom.hidden = !custom.hidden
             }
         }
-        RowIconButton(PassIcons.Close, "Remove field") { custom.remove = true }
+        RowIconButton(PassIcons.Close, "Alanı kaldır") { custom.remove = true }
     }
 }
 
@@ -1859,14 +1859,14 @@ private fun GeneratorSheet(onDismiss: () -> Unit, onUse: (String) -> Unit) {
     val state = remember { GenState.fromPrefs(shellPrefs) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { state.roll() }
-    PassSheet(onDismiss, "Generate password") {
+    PassSheet(onDismiss, "Şifre oluştur") {
         GeneratedValue(state, large = false)
         GeneratedStrength(state, Modifier.padding(horizontal = 4.dp))
         Spacer(Modifier.height(16.dp))
         GeneratorControls(state)
         Spacer(Modifier.height(18.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PrimaryButton("Use this", Modifier.weight(1f)) { onUse(state.value) }
+            PrimaryButton("Bunu kullan", Modifier.weight(1f)) { onUse(state.value) }
             if (!palette.flat) RollButton({ scope.launch { state.roll() } })
         }
     }
