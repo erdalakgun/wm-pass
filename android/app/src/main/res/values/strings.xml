@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tile_lock">Lock vault</string>
+    <string name="tile_panic">Panic lock</string>
+    <string name="widget_quick">Quick bar</string>
+    <string name="widget_status">Vault status</string>
+    <string name="widget_health">Health</string>
+    <string name="widget_backups">Backups</string>
+    <string name="widget_generator">Generator</string>
+    <string name="widget_codes">Codes</string>
+    <string name="widget_favorites">Favorites</string>
+
     <string name="settings_title">Settings</string>
     <string name="settings_protection">Protection</string>
     <string name="settings_vault">Your vault</string>
