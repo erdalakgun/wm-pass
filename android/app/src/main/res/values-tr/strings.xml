@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tile_lock">Kasayı kilitle</string>
+    <string name="tile_panic">Panik kilidi</string>
+    <string name="widget_quick">Hızlı çubuk</string>
+    <string name="widget_status">Kasa durumu</string>
+    <string name="widget_health">Güvenlik</string>
+    <string name="widget_backups">Yedekler</string>
+    <string name="widget_generator">Oluşturucu</string>
+    <string name="widget_codes">Kodlar</string>
+    <string name="widget_favorites">Favoriler</string>
+
     <string name="settings_title">Ayarlar</string>
     <string name="settings_protection">Koruma</string>
     <string name="settings_vault">Kasanız</string>
