@@ -2,13 +2,26 @@
 <resources>
     <string name="tile_lock">Kasayı kilitle</string>
     <string name="tile_panic">Panik kilidi</string>
+
     <string name="widget_quick">Hızlı çubuk</string>
+    <string name="widget_quick_description">Arama, ekleme ve kilitlemeye hızlı erişim</string>
     <string name="widget_status">Kasa durumu</string>
+    <string name="widget_status_description">Kasanızın kilitli veya açık olduğunu gösterir</string>
     <string name="widget_health">Güvenlik</string>
+    <string name="widget_health_description">Kasa güvenlik sağlığı özetini gösterir</string>
     <string name="widget_backups">Yedekler</string>
+    <string name="widget_backups_description">Son yedekleme durumunu gösterir</string>
     <string name="widget_generator">Oluşturucu</string>
+    <string name="widget_generator_description">Hızlıca yeni bir şifre oluşturur</string>
     <string name="widget_codes">Kodlar</string>
+    <string name="widget_codes_description">Kasa açıkken tek kullanımlık kodları gösterir</string>
     <string name="widget_favorites">Favoriler</string>
+    <string name="widget_favorites_description">Kasa açıkken favori öğelerinizi gösterir</string>
+
+    <string name="shortcut_search">Ara</string>
+    <string name="shortcut_add">Öğe ekle</string>
+    <string name="shortcut_codes">Kodlar</string>
+    <string name="shortcut_generate">Oluştur</string>
 
     <string name="settings_title">Ayarlar</string>
     <string name="settings_protection">Koruma</string>
