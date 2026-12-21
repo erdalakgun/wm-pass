@@ -164,13 +164,13 @@ val Detail.app: String?
     }
 
 fun whenText(ms: Long): String {
-    if (ms <= 0) return "never"
+    if (ms <= 0) return "hiçbir zaman"
     val days = (System.currentTimeMillis() - ms) / 86_400_000L
     return when {
         days < 0 -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
-        days == 0L -> "today"
-        days == 1L -> "yesterday"
-        days < 30 -> "$days days ago"
+        days == 0L -> "bugün"
+        days == 1L -> "dün"
+        days < 30 -> "$days gün önce"
         else -> DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
     }
 }
@@ -245,7 +245,7 @@ fun EntryScreen(id: String, inPane: Boolean = false) {
                 SiteTile(entry.title, entry.site, entry.kind, Modifier.sharedEntryWhileShown("tile-$id", inSearch), 84.dp, entry.color, entry.icon, app = entry.app)
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    entry.title.ifEmpty { "Untitled" },
+                    entry.title.ifEmpty { "Adsız" },
                     color = colors.text,
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
@@ -295,13 +295,13 @@ private fun StandardEntry(id: String, entry: Detail?, revealed: MutableMap<Strin
                 },
                 navigationIcon = {
                     if (inPane) {
-                        androidx.compose.material3.IconButton(onClick = { shell.leaveEntry() }) { Icon(PassIcons.Close, "Close") }
+                        androidx.compose.material3.IconButton(onClick = { shell.leaveEntry() }) { Icon(PassIcons.Close, "Kapat") }
                     } else {
-                        androidx.compose.material3.IconButton(onClick = { shell.leaveEntry() }) { Icon(PassIcons.ArrowBack, "Back") }
+                        androidx.compose.material3.IconButton(onClick = { shell.leaveEntry() }) { Icon(PassIcons.ArrowBack, "Geri") }
                     }
                 },
                 actions = {
-                    HelpAction("screen.item", "the item page")
+                    HelpAction("screen.item", "kayıt sayfası")
                     if (entry != null) {
                         androidx.compose.material3.IconButton(onClick = {
                             shell.launch {
@@ -313,12 +313,12 @@ private fun StandardEntry(id: String, entry: Detail?, revealed: MutableMap<Strin
                         }) {
                             Icon(
                                 if (entry.favourite) PassIcons.StarFilled else PassIcons.Star,
-                                if (entry.favourite) "Remove from favorites" else "Add to favorites",
+                                if (entry.favourite) "Favorilerden çıkar" else "Favorilere ekle",
                                 tint = if (entry.favourite) colors.warn else colors.textMid,
                             )
                         }
                         if (!entry.trashed) {
-                            androidx.compose.material3.IconButton(onClick = { shell.nav.navigate("edit/${entry.id}") }) { Icon(PassIcons.Edit, "Edit") }
+                            androidx.compose.material3.IconButton(onClick = { shell.nav.navigate("edit/${entry.id}") }) { Icon(PassIcons.Edit, "Düzenle") }
                         }
                     }
                 },
@@ -340,7 +340,7 @@ private fun StandardEntry(id: String, entry: Detail?, revealed: MutableMap<Strin
                     SiteTile(entry.title, entry.site, entry.kind, Modifier.sharedEntryWhileShown("tile-$id", inSearch), 56.dp, entry.color, entry.icon, app = entry.app)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(entry.title.ifEmpty { "Untitled" }, color = colors.text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.sharedEntryWhileShown("title-$id", inSearch))
+                        Text(entry.title.ifEmpty { "Adsız" }, color = colors.text, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.sharedEntryWhileShown("title-$id", inSearch))
                         Text(entry.subtitle.ifEmpty { kindName(entry.kind) }, color = colors.textMid, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.sharedEntryWhileShown("subtitle-$id", inSearch))
                     }
                 }
@@ -360,9 +360,9 @@ private fun TopBar(entry: Detail?, scrolled: Int, inPane: Boolean) {
     val solid by remember(scrolled) { derivedStateOf { (scrolled / 240f).coerceIn(0f, 1f) } }
     Box(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         if (inPane) {
-            GlassCircle(PassIcons.Close, "Close", Modifier.align(Alignment.CenterStart)) { shell.leaveEntry() }
+            GlassCircle(PassIcons.Close, "Kapat", Modifier.align(Alignment.CenterStart)) { shell.leaveEntry() }
         } else {
-            GlassCircle(PassIcons.ArrowBack, "Back", Modifier.align(Alignment.CenterStart)) { shell.leaveEntry() }
+            GlassCircle(PassIcons.ArrowBack, "Geri", Modifier.align(Alignment.CenterStart)) { shell.leaveEntry() }
         }
         if (entry != null) {
             Text(
@@ -380,10 +380,10 @@ private fun TopBar(entry: Detail?, scrolled: Int, inPane: Boolean) {
                     },
             )
             Row(Modifier.align(Alignment.CenterEnd), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HelpAction("screen.item", "the item page", tint = colors.text)
+                HelpAction("screen.item", "kayıt sayfası", tint = colors.text)
                 GlassCircle(
                     if (entry.favourite) PassIcons.StarFilled else PassIcons.Star,
-                    if (entry.favourite) "Remove from favorites" else "Add to favorites",
+                    if (entry.favourite) "Favorilerden çıkar" else "Favorilere ekle",
                     tint = if (entry.favourite) colors.warn else colors.text,
                 ) {
                     shell.launch {
@@ -394,7 +394,7 @@ private fun TopBar(entry: Detail?, scrolled: Int, inPane: Boolean) {
                     }
                 }
                 if (!entry.trashed) {
-                    GlassCircle(PassIcons.Edit, "Edit") { shell.nav.navigate("edit/${entry.id}") }
+                    GlassCircle(PassIcons.Edit, "Düzenle") { shell.nav.navigate("edit/${entry.id}") }
                 }
             }
         }
@@ -417,35 +417,35 @@ private fun QuickActions(entry: Detail) {
         // As in Contacts: every action says what it does, and the likeliest one is filled.
         Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (entry.hasPassword) {
-                LabelledAction(PassIcons.ContentCopy, "Copy password", filled = true, confirms = true, Modifier.weight(1f)) { shell.copyPassword(entry.id) }
+                LabelledAction(PassIcons.ContentCopy, "Şifreyi kopyala", filled = true, confirms = true, Modifier.weight(1f)) { shell.copyPassword(entry.id) }
             }
             if (username.isNotEmpty() && prefs.entryActionUsername.value) {
-                LabelledAction(PassIcons.Person, "Copy username", filled = !entry.hasPassword, confirms = true, Modifier.weight(1f)) { shell.copyPlain("Username", username) }
+                LabelledAction(PassIcons.Person, "Kullanıcı adı", filled = !entry.hasPassword, confirms = true, Modifier.weight(1f)) { shell.copyPlain("Kullanıcı adı", username) }
             }
             if (url != null && prefs.entryActionOpen.value) {
-                LabelledAction(PassIcons.OpenInNew, "Open site", filled = false, confirms = false, Modifier.weight(1f)) { shell.openUrl(url) }
+                LabelledAction(PassIcons.OpenInNew, "Siteyi aç", filled = false, confirms = false, Modifier.weight(1f)) { shell.openUrl(url) }
             }
             if (wifi?.canShow == true) {
-                LabelledAction(PassIcons.QrCode, "QR code", filled = !entry.hasPassword, confirms = false, Modifier.weight(1f), wifi.show)
+                LabelledAction(PassIcons.QrCode, "QR kod", filled = !entry.hasPassword, confirms = false, Modifier.weight(1f), wifi.show)
             }
             if (wifi?.canAdd == true) {
-                LabelledAction(PassIcons.Wifi, "Add to phone", filled = false, confirms = false, Modifier.weight(1f), wifi.add)
+                LabelledAction(PassIcons.Wifi, "Telefona ekle", filled = false, confirms = false, Modifier.weight(1f), wifi.add)
             }
         }
         return
     }
     Row(Modifier.fillMaxWidth().padding(top = 20.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         if (entry.hasPassword) {
-            PrimaryButton("Copy password", Modifier.weight(1f), icon = PassIcons.ContentCopy) { shell.copyPassword(entry.id) }
+            PrimaryButton("Şifreyi kopyala", Modifier.weight(1f), icon = PassIcons.ContentCopy) { shell.copyPassword(entry.id) }
         }
         if (username.isNotEmpty()) {
-            RoundAction(PassIcons.Person, "Copy username") { shell.copyPlain("Username", username) }
+            RoundAction(PassIcons.Person, "Kullanıcı adını kopyala") { shell.copyPlain("Kullanıcı adı", username) }
         }
         if (url != null) {
-            RoundAction(PassIcons.OpenInNew, "Open site") { shell.openUrl(url) }
+            RoundAction(PassIcons.OpenInNew, "Siteyi aç") { shell.openUrl(url) }
         }
-        if (wifi?.canShow == true) RoundAction(PassIcons.QrCode, "Show QR code", wifi.show)
-        if (wifi?.canAdd == true) RoundAction(PassIcons.Wifi, "Add to this phone", wifi.add)
+        if (wifi?.canShow == true) RoundAction(PassIcons.QrCode, "QR kodunu göster", wifi.show)
+        if (wifi?.canAdd == true) RoundAction(PassIcons.Wifi, "Bu telefona ekle", wifi.add)
     }
 }
 
@@ -487,7 +487,7 @@ private fun LabelledAction(icon: ImageVector, label: String, filled: Boolean, co
             }
         }
         Spacer(Modifier.height(6.dp))
-        Text(if (done) "Copied" else label, color = colors.textMid, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(if (done) "Kopyalandı" else label, color = colors.textMid, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -527,18 +527,18 @@ private fun TrashedActions(entry: Detail) {
     val colors = palette
     var confirm by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PrimaryButton("Restore", Modifier.weight(1f), icon = PassIcons.RestoreFromTrash) {
+        PrimaryButton("Geri yükle", Modifier.weight(1f), icon = PassIcons.RestoreFromTrash) {
             shell.launch {
                 Pass.change("entry.restore") { put("id", entry.id) }
             }
         }
-        QuietButton("Delete", tint = colors.danger, icon = PassIcons.Delete) { confirm = true }
+        QuietButton("Sil", tint = colors.danger, icon = PassIcons.Delete) { confirm = true }
     }
     if (confirm) {
         ConfirmSheet(
-            "Delete “${entry.title}” for good?",
-            "Its password, history and attachments go with it. A backup made before now would still hold them.",
-            "Delete for good",
+            "“${entry.title}” kalıcı olarak silinsin mi?",
+            "Şifresi, geçmişi ve ekleri de silinir. Daha önce alınmış bir yedekte hâlâ bulunabilir.",
+            "Kalıcı olarak sil",
             onDismiss = { confirm = false },
         ) {
             shell.launch {
@@ -564,7 +564,7 @@ private fun DestructBanner(at: Long) {
         Icon(PassIcons.Timer, null, tint = colors.danger, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(10.dp))
         Text(
-            "Deletes itself on ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))}",
+            "Şu tarihte kendini silecek: ${DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(at))}",
             color = colors.text,
             style = MaterialTheme.typography.bodyMedium,
         )
@@ -615,9 +615,9 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
         if (entry.kind == "login" && value == null) value = com.wasimaster.wmpass.system.ChangePassword.find(context, firstWeb)
     }
     val heading = when {
-        webs.isNotEmpty() && apps.isNotEmpty() -> "Websites and apps"
-        apps.isNotEmpty() -> if (apps.size == 1) "App" else "Apps"
-        else -> if (webs.size == 1) "Website" else "Websites"
+        webs.isNotEmpty() && apps.isNotEmpty() -> "Web siteleri ve uygulamalar"
+        apps.isNotEmpty() -> if (apps.size == 1) "Uygulama" else "Uygulamalar"
+        else -> if (webs.size == 1) "Web sitesi" else "Web siteleri"
     }
     if (sites.isNotEmpty() && colors.flat) {
         GroupCard(plain = true) {
@@ -631,11 +631,11 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("Website", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
+                        Text("Web sitesi", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(2.dp))
                         Text(remember(site.label, colors) { addressText(site.label, colors) }, style = MaterialTheme.typography.bodyLarge)
                     }
-                    if (open != null) RowIconButton(PassIcons.OpenInNew, "Open ${site.label}", onClick = open)
+                    if (open != null) RowIconButton(PassIcons.OpenInNew, "Aç: ${site.label}", onClick = open)
                 }
             }
             apps.forEach { pkg -> AppLine(pkg) }
@@ -660,17 +660,17 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
     }
 
     if (entry.passkeys.isNotEmpty()) {
-        Eyebrow("Passkeys")
+        Eyebrow("Geçiş anahtarları")
         GroupCard(plain = true) {
             entry.passkeys.forEachIndexed { index, key ->
                 if (index > 0) Hairline()
-                PlainRow("${key.rpId}  ${key.userName}", PassIcons.KeyVertical, null, "Made ${whenText(key.createdMs)}")
+                PlainRow("${key.rpId}  ${key.userName}", PassIcons.KeyVertical, null, "Oluşturulma: ${whenText(key.createdMs)}")
             }
         }
     }
 
     if (entry.customFields.isNotEmpty()) {
-        Eyebrow("Custom fields")
+        Eyebrow("Özel alanlar")
         GroupCard(plain = true) {
             entry.customFields.forEachIndexed { index, field ->
                 if (index > 0) Hairline()
@@ -689,7 +689,7 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
     }
 
     if (entry.questions.isNotEmpty()) {
-        Eyebrow("Security questions")
+        Eyebrow("Güvenlik soruları")
         GroupCard(plain = true) {
             entry.questions.forEachIndexed { index, question ->
                 if (index > 0) Hairline()
@@ -701,21 +701,21 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
                     question,
                     revealed["question:$index"],
                     onToggle = { shell.toggle(revealed, "question:$index") { fetch() } },
-                    onCopy = { shell.copySecret("Answer") { fetch() } },
+                    onCopy = { shell.copySecret("Yanıt") { fetch() } },
                 )
             }
         }
     }
 
     if (entry.hasNotes) {
-        Eyebrow("Notes")
+        Eyebrow("Notlar")
         GroupCard(plain = true) {
             SecretRow(
-                "Notes",
+                "Notlar",
                 revealed["notes"],
                 style = MaterialTheme.typography.bodyLarge,
                 onToggle = { shell.toggle(revealed, "notes") { Pass.reveal(entry.id, "notes") } },
-                onCopy = { shell.copySecret("Notes") { Pass.reveal(entry.id, "notes") } },
+                onCopy = { shell.copySecret("Notlar") { Pass.reveal(entry.id, "notes") } },
             )
         }
     }
@@ -736,7 +736,7 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
         }
     }
     if (!entry.trashed || entry.tags.isNotEmpty()) {
-        Eyebrow("Tags")
+        Eyebrow("Etiketler")
         // Material's chip keeps a 48dp touch height around a 32dp chip, so the row lines them up by their middles.
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -747,7 +747,7 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
             com.wasimaster.wmpass.ui.parts.AppearingEach(entry.tags) { tag ->
                 TagChip(tag, true, onRemove = { setTags(entry.tags - tag) }, onLongClick = { managing = tag }) { managing = tag }
             }
-            if (!entry.trashed) Pill(if (entry.tags.isEmpty()) "Add a tag" else "Add", false, icon = PassIcons.Add) { sheet = "tags" }
+            if (!entry.trashed) Pill(if (entry.tags.isEmpty()) "Etiket ekle" else "Ekle", false, icon = PassIcons.Add) { sheet = "tags" }
         }
         val offered = suggested.filter { it !in entry.tags }
         // The heading folds away as its last chip leaves.
@@ -756,7 +756,7 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
                 Row(Modifier.padding(start = 4.dp, top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(PassIcons.AutoAwesome, null, tint = colors.textMid, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Suggested", color = colors.textMid, style = MaterialTheme.typography.labelLarge)
+                    Text("Önerilen", color = colors.textMid, style = MaterialTheme.typography.labelLarge)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(horizontal = 2.dp).animateContentSize(Springs.glide())) {
                     com.wasimaster.wmpass.ui.parts.AppearingEach(offered) { tag ->
@@ -771,32 +771,32 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
     Linked(entry, linking) { linking = it }
     History(entry, revealed)
 
-    Eyebrow("More")
+    Eyebrow("Daha fazla")
     GroupCard(plain = true) {
         val remind = entry.reminders
         val reminderText = when {
-            remind.changeEveryDays != null -> "Every ${remind.changeEveryDays} days"
-            remind.expiresMs != null -> "Expires ${whenText(remind.expiresMs!!)}"
-            else -> "Off"
+            remind.changeEveryDays != null -> "Her ${remind.changeEveryDays} günde bir"
+            remind.expiresMs != null -> "Sona erme: ${whenText(remind.expiresMs!!)}"
+            else -> "Kapalı"
         }
-        ActionLine(PassIcons.AttachFile, "Attach a file") { pickAttachment.launch(arrayOf("*/*")) }
+        ActionLine(PassIcons.AttachFile, "Dosya ekle") { pickAttachment.launch(arrayOf("*/*")) }
         Hairline(inset = 58.dp)
-        ActionLine(PassIcons.Link, "Link another item") { linking = true }
+        ActionLine(PassIcons.Link, "Başka bir kayıt bağla") { linking = true }
         Hairline(inset = 58.dp)
         // A reminder to change a password means nothing on an item that has none.
         if (entry.hasPassword || remind.changeEveryDays != null || remind.expiresMs != null) {
-            ActionLine(PassIcons.Snooze, "Change reminder", reminderText) { sheet = "reminders" }
+            ActionLine(PassIcons.Snooze, "Değişiklik hatırlatıcısı", reminderText) { sheet = "reminders" }
             Hairline(inset = 58.dp)
         }
         val folderName = Pass.folders.collectAsStateWithLifecycle().value.firstOrNull { it.id == entry.folder }?.name
-        ActionLine(PassIcons.Folder, "Folder", folderName ?: "None") { sheet = "folder" }
+        ActionLine(PassIcons.Folder, "Klasör", folderName ?: "Yok") { sheet = "folder" }
         Hairline(inset = 58.dp)
         val shown = com.wasimaster.wmpass.ui.parts.rememberFace(entry.title, entry.site, entry.kind, entry.color, entry.icon)
-        ActionLine(PassIcons.Palette, "Color", if (entry.color != null) "Your choice" else "From the site", trailing = { Swatch(shown) }) {
+        ActionLine(PassIcons.Palette, "Renk", if (entry.color != null) "Seçiminiz" else "Siteden", trailing = { Swatch(shown) }) {
             sheet = "colour"
         }
         Hairline(inset = 58.dp)
-        ActionLine(if (entry.pinned) PassIcons.KeepFilled else PassIcons.Keep, if (entry.pinned) "Unpin" else "Pin to the top") {
+        ActionLine(if (entry.pinned) PassIcons.KeepFilled else PassIcons.Keep, if (entry.pinned) "Sabitlemeyi kaldır" else "Üste sabitle") {
             shell.launch {
                 Pass.change("entry.common") {
                     put("id", entry.id)
@@ -805,13 +805,13 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
             }
         }
         Hairline(inset = 58.dp)
-        ActionLine(PassIcons.QrCodeScanner, "Send to a device") { sheet = "send" }
+        ActionLine(PassIcons.QrCodeScanner, "Bir cihaza gönder") { sheet = "send" }
         // The rarely used ones wait behind one line, unless one of them is already in use.
         var rare by remember(entry.id) { mutableStateOf(entry.hidden || entry.destroyAtMs != null) }
         Hairline(inset = 58.dp)
         AnimatedVisibility(rare) {
             Column {
-                ActionLine(PassIcons.VisibilityLock, if (entry.hidden) "Remove from hidden shelf" else "Move to hidden shelf") {
+                ActionLine(PassIcons.VisibilityLock, if (entry.hidden) "Gizli raftan çıkar" else "Gizli rafa taşı") {
                     shell.launch {
                         Pass.change("entry.common") {
                             put("id", entry.id)
@@ -820,9 +820,9 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
                     }
                 }
                 Hairline(inset = 58.dp)
-                ActionLine(PassIcons.Timer, "Self-destruct", entry.destroyAtMs?.let { "Set" } ?: "Never") { sheet = "destruct" }
+                ActionLine(PassIcons.Timer, "Kendi kendini silme", entry.destroyAtMs?.let { "Ayarlandı" } ?: "Hiçbir zaman") { sheet = "destruct" }
                 Hairline(inset = 58.dp)
-                ActionLine(PassIcons.Layers, "Duplicate") {
+                ActionLine(PassIcons.Layers, "Çoğalt") {
                     shell.launch {
                         val made = Pass.change("entry.duplicate") { put("id", entry.id) }
                         made.obj["id"]?.jsonPrimitive?.content?.let { copy ->
@@ -835,18 +835,18 @@ private fun Sections(entry: Detail, revealed: MutableMap<String, String>) {
             }
         }
         if (!rare) {
-            ActionLine(PassIcons.MoreHoriz, "More options", "Hidden shelf, self-destruct, duplicate") { rare = true }
+            ActionLine(PassIcons.MoreHoriz, "Diğer seçenekler", "Gizli raf, kendi kendini silme, çoğaltma") { rare = true }
         }
         if (!entry.trashed) {
             if (!rare) Hairline(inset = 58.dp)
-            ActionLine(PassIcons.Delete, "Move to trash", tint = colors.danger) {
+            ActionLine(PassIcons.Delete, "Çöp kutusuna taşı", tint = colors.danger) {
                 shell.leaveEntry()
                 shell.trash(entry.id, entry.title)
             }
         }
     }
     Text(
-        "Made ${whenText(entry.createdMs)}. Changed ${whenText(entry.modifiedMs)}.",
+        "Oluşturuldu: ${whenText(entry.createdMs)}. Değiştirildi: ${whenText(entry.modifiedMs)}.",
         color = colors.textLow,
         style = MaterialTheme.typography.bodySmall,
         textAlign = TextAlign.Center,
@@ -901,7 +901,7 @@ private fun OtpCard(entry: Detail) {
         }
     }
     val otp = entry.otp ?: return
-    if (!colors.flat) Eyebrow("One-time code")
+    if (!colors.flat) Eyebrow("Tek kullanımlık kod")
     GroupCard(plain = true) {
         val current = row?.code ?: hotp
         Row(
@@ -911,7 +911,7 @@ private fun OtpCard(entry: Detail) {
                 .tapAt { at ->
                     if (current != null) {
                         ink.splash(at)
-                        shell.copySecret("Code") { Pass.code(entry.id) }
+                        shell.copySecret("Kod") { Pass.code(entry.id) }
                     }
                 }
                 .padding(horizontal = if (colors.flat) 16.dp else 18.dp, vertical = if (colors.flat) 12.dp else 16.dp),
@@ -919,23 +919,23 @@ private fun OtpCard(entry: Detail) {
         ) {
             Column(Modifier.weight(1f)) {
                 if (colors.flat) {
-                    Text("One-time code", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
+                    Text("Tek kullanımlık kod", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
                     Spacer(Modifier.height(2.dp))
                 }
                 if (current != null) {
                     RollingCode(current)
                 } else {
-                    Text("Counter-based", color = colors.textMid, style = MaterialTheme.typography.bodyLarge)
+                    Text("Sayaç tabanlı", color = colors.textMid, style = MaterialTheme.typography.bodyLarge)
                 }
                 val next = row?.nextCode
                 AnimatedVisibility(next != null && shell.prefs.codeNext.value) {
-                    Text("Next  ${grouped(next.orEmpty())}", color = colors.textMid, style = PassType.secretSmall)
+                    Text("Sonraki  ${grouped(next.orEmpty())}", color = colors.textMid, style = PassType.secretSmall)
                 }
             }
             if (otp.period != null) {
                 if (shell.prefs.codeRing.value) LifeRing(otp.period!!, size = 34.dp, stroke = 3.5.dp)
             } else {
-                QuietButton("New code", height = 42.dp, tint = colors.primary) {
+                QuietButton("Yeni kod", height = 42.dp, tint = colors.primary) {
                     shell.launch {
                         val reply = Pass.change("otp.hotp_next") { put("id", entry.id) }
                         hotp = reply.secret?.consumeText()
@@ -950,7 +950,7 @@ private fun OtpCard(entry: Detail) {
 private fun FieldRow(entry: Detail, field: FieldView, revealed: MutableMap<String, String>) {
     val shell = LocalShell.current
     when {
-        field.input == "toggle" -> PlainRow(field.label, PassIcons.CheckCircle, null, if (field.flag) "On" else "Off")
+        field.input == "toggle" -> PlainRow(field.label, PassIcons.CheckCircle, null, if (field.flag) "Açık" else "Kapalı")
         field.secret -> {
             val shown = revealed["field:${field.key}"]
             SecretRow(
@@ -985,7 +985,7 @@ private fun HoldsFor(password: String) {
     Column(Modifier.padding(top = 10.dp)) {
         StrengthBar(s.score, Modifier.fillMaxWidth())
         Spacer(Modifier.height(6.dp))
-        Text("Time to crack: ${s.crackSlowHash}", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
+        Text("Kırılma süresi: ${s.crackSlowHash}", color = colors.textMid, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -1015,7 +1015,7 @@ private fun TextRow(label: String, value: String, copyAs: String) {
                     Spacer(Modifier.height(2.dp))
                     Text(value, color = colors.text, style = MaterialTheme.typography.bodyLarge)
                 }
-                RowIconButton(PassIcons.ContentCopy, "Copy $label") { shell.copyPlain(copyAs, value) }
+                RowIconButton(PassIcons.ContentCopy, "Kopyala: $label") { shell.copyPlain(copyAs, value) }
             }
         } else {
             Text(label, color = colors.textLow, style = MaterialTheme.typography.labelMedium)
@@ -1064,11 +1064,11 @@ private fun SecretRow(
             Spacer(Modifier.width(10.dp))
             RowIconButton(
                 if (shown != null) PassIcons.VisibilityOff else PassIcons.Visibility,
-                if (shown != null) "Hide $label" else "Show $label",
+                if (shown != null) "Gizle: $label" else "Göster: $label",
                 onClick = onToggle,
             )
             Spacer(Modifier.width(6.dp))
-            RowIconButton(PassIcons.ContentCopy, "Copy $label", onClick = onCopy)
+            RowIconButton(PassIcons.ContentCopy, "Kopyala: $label", onClick = onCopy)
         }
         footer?.let { Box(Modifier.padding(end = 8.dp)) { it() } }
     }
@@ -1106,11 +1106,11 @@ private fun AppLine(pkg: String) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (palette.flat) "App" else label ?: pkg, color = if (palette.flat) colors.textMid else colors.text, style = if (palette.flat) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge, maxLines = 1)
+            Text(if (palette.flat) "Uygulama" else label ?: pkg, color = if (palette.flat) colors.textMid else colors.text, style = if (palette.flat) MaterialTheme.typography.bodySmall else MaterialTheme.typography.bodyLarge, maxLines = 1)
             if (palette.flat) Text(label ?: pkg, color = colors.text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (label == null) "Not installed on this phone. Tap to get it" else pkg, color = colors.textLow, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (label == null) "Bu telefonda yüklü değil. İndirmek için dokunun" else pkg, color = colors.textLow, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        Icon(if (launch != null) PassIcons.OpenInNew else PassIcons.Download, if (launch != null) "Open ${label ?: pkg}" else "Get $pkg", tint = colors.textLow, modifier = Modifier.size(18.dp))
+        Icon(if (launch != null) PassIcons.OpenInNew else PassIcons.Download, if (launch != null) "Aç: ${label ?: pkg}" else "İndir: $pkg", tint = colors.textLow, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -1126,9 +1126,9 @@ private fun StoreSheet(pkg: String, onDismiss: () -> Unit) {
             .map { StoreApp(it.activityInfo.packageName, it.activityInfo.name, it.loadLabel(context.packageManager).toString()) }
     }
     val play = remember { com.wasimaster.wmpass.ui.parts.Brands.bySlug(context, "googleplay")?.glyph }
-    PassSheet(onDismiss, "Get the app") {
+    PassSheet(onDismiss, "Uygulamayı edin") {
         Text(
-            if (stores.isEmpty()) "No app store is installed here, so these open in your browser." else "It is not installed on this phone.",
+            if (stores.isEmpty()) "Burada yüklü bir uygulama mağazası yok, bu yüzden bağlantılar tarayıcınızda açılır." else "Bu telefonda yüklü değil.",
             color = palette.textMid,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 8.dp),
@@ -1146,11 +1146,11 @@ private fun StoreSheet(pkg: String, onDismiss: () -> Unit) {
                     .recoverCatching { context.startActivity(android.content.Intent(market).setPackage(store.pkg).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         }
-        SheetRow(play ?: PassIcons.Language, "Google Play on the web", "play.google.com") {
+        SheetRow(play ?: PassIcons.Language, "Web'de Google Play", "play.google.com") {
             onDismiss()
             shell.openUrl("https://play.google.com/store/apps/details?id=$pkg")
         }
-        SheetRow(PassIcons.Language, "F-Droid on the web", "f-droid.org") {
+        SheetRow(PassIcons.Language, "Web'de F-Droid", "f-droid.org") {
             onDismiss()
             shell.openUrl("https://f-droid.org/packages/$pkg/")
         }
@@ -1188,7 +1188,7 @@ private fun ChangePasswordLine(url: String) {
         Icon(PassIcons.LockReset, null, tint = colors.primary, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Change the password on the site", color = colors.primary, style = MaterialTheme.typography.bodyLarge)
+            Text("Şifreyi sitede değiştir", color = colors.primary, style = MaterialTheme.typography.bodyLarge)
             Text(url.removePrefix("https://"), color = colors.textLow, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -1271,7 +1271,7 @@ private fun rememberAttachmentPicker(id: String) = run {
                 val resolver = context.contentResolver
                 val name = resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                     if (it.moveToFirst()) it.getString(0) else null
-                } ?: "Attachment"
+                } ?: "Ek dosya"
                 val mime = resolver.getType(uri).orEmpty()
                 val bytes = resolver.openInputStream(uri)?.use { it.readBytes() } ?: return@launch
                 Pass.addAttachment(id, name, mime, bytes)
@@ -1286,7 +1286,7 @@ private fun rememberAttachmentPicker(id: String) = run {
 private fun Attachments(entry: Detail) {
     var opened by remember { mutableStateOf<AttachmentView?>(null) }
     if (entry.attachmentList.isNotEmpty()) {
-        Eyebrow("Attachments")
+        Eyebrow("Ekler")
         GroupCard(plain = true) {
             entry.attachmentList.forEachIndexed { index, file ->
                 if (index > 0) Hairline()
@@ -1298,7 +1298,7 @@ private fun Attachments(entry: Detail) {
 }
 
 fun sizeText(bytes: Long): String = when {
-    bytes < 1024 -> "$bytes bytes"
+    bytes < 1024 -> "$bytes bayt"
     bytes < 1024 * 1024 -> "${bytes / 1024} KB"
     else -> "%.1f MB".format(bytes / (1024.0 * 1024.0))
 }
@@ -1340,12 +1340,12 @@ private fun AttachmentSheet(id: String, file: AttachmentView, onDismiss: () -> U
             )
             Spacer(Modifier.height(14.dp))
         }
-        SheetRow(PassIcons.Download, "Save a copy", "The copy will not be encrypted") { save.launch(file.name) }
+        SheetRow(PassIcons.Download, "Kopyasını kaydet", "Kopya şifrelenmeyecek") { save.launch(file.name) }
         Hairline(inset = 60.dp)
-        SheetRow(PassIcons.Delete, "Remove", tint = colors.danger) { confirm = true }
+        SheetRow(PassIcons.Delete, "Kaldır", tint = colors.danger) { confirm = true }
     }
     if (confirm) {
-        ConfirmSheet("Remove “${file.name}”?", "The file is deleted from this vault.", "Remove", onDismiss = { confirm = false }) {
+        ConfirmSheet("“${file.name}” kaldırılsın mı?", "Dosya bu kasadan silinir.", "Kaldır", onDismiss = { confirm = false }) {
             shell.launch {
                 Pass.change("attachment.remove") {
                     put("id", id)
@@ -1364,7 +1364,7 @@ private fun Linked(entry: Detail, picking: Boolean, onPicking: (Boolean) -> Unit
     val others = remember(all, entry.links) { entry.links.mapNotNull { id -> all.firstOrNull { it.id == id } } }
     val colors = palette
     if (others.isNotEmpty()) {
-        Eyebrow("Linked")
+        Eyebrow("Bağlı kayıtlar")
         GroupCard(plain = true) {
             others.forEachIndexed { index, other ->
                 if (index > 0) Hairline(inset = 70.dp)
@@ -1383,7 +1383,7 @@ private fun Linked(entry: Detail, picking: Boolean, onPicking: (Boolean) -> Unit
         }
     }
     if (picking) {
-        PassSheet({ onPicking(false) }, "Link to") {
+        PassSheet({ onPicking(false) }, "Bağla") {
             all.filter { it.id != entry.id }.take(60).forEach { other ->
                 val on = other.id in entry.links
                 SheetRow(com.wasimaster.wmpass.ui.parts.kindIcon(other.kind), other.title, other.subtitle.ifEmpty { null }, selected = on) {
@@ -1407,9 +1407,9 @@ private fun History(entry: Detail, revealed: MutableMap<String, String>) {
     val shell = LocalShell.current
     if (entry.history.isEmpty()) return
     var open by remember { mutableStateOf(false) }
-    Eyebrow("History") {
+    Eyebrow("Geçmiş") {
         Text(
-            if (open) "Hide" else "${entry.history.size} earlier",
+            if (open) "Gizle" else "${entry.history.size} eski kayıt",
             color = colors.primary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.clickable { open = !open }.padding(horizontal = 4.dp),
@@ -1425,7 +1425,7 @@ private fun History(entry: Detail, revealed: MutableMap<String, String>) {
                     revealed[key],
                     style = PassType.secretSmall,
                     onToggle = { shell.toggle(revealed, key) { Pass.revealHistory(entry.id, revision.index) } },
-                    onCopy = { shell.copySecret("Old value") { Pass.revealHistory(entry.id, revision.index) } },
+                    onCopy = { shell.copySecret("Eski değer") { Pass.revealHistory(entry.id, revision.index) } },
                 )
             }
         }
@@ -1451,11 +1451,11 @@ private fun RemindersSheet(entry: Detail, onDismiss: () -> Unit) {
             onDismiss()
         }
     }
-    PassSheet(onDismiss, "Remind me to change it") {
+    PassSheet(onDismiss, "Değiştirmemi hatırlat") {
         val current = entry.reminders.changeEveryDays
-        SheetRow(PassIcons.Close, "Never", selected = current == null) { set(null) }
+        SheetRow(PassIcons.Close, "Hiçbir zaman", selected = current == null) { set(null) }
         listOf(30, 90, 180, 365).forEach { days ->
-            SheetRow(PassIcons.Snooze, "Every $days days", selected = current == days) { set(days) }
+            SheetRow(PassIcons.Snooze, "Her $days günde bir", selected = current == days) { set(days) }
         }
     }
 }
@@ -1472,19 +1472,19 @@ private fun DestructSheet(entry: Detail, onDismiss: () -> Unit) {
             onDismiss()
         }
     }
-    PassSheet(onDismiss, "Destroy itself") {
+    PassSheet(onDismiss, "Kendi kendini sil") {
         Text(
-            "On the day, its secrets and attachments are erased on every device that syncs. A copy taken before then still holds them.",
+            "Belirlenen gün geldiğinde, gizli verileri ve ekleri senkronize olan tüm cihazlardan silinir. Daha önce alınmış bir kopyada hâlâ bulunabilir.",
             color = palette.textMid,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(bottom = 10.dp),
         )
-        if (entry.destroyAtMs != null) SheetRow(PassIcons.Close, "Keep it after all") { set(null) }
+        if (entry.destroyAtMs != null) SheetRow(PassIcons.Close, "Yine de sakla") { set(null) }
         val hour = 3_600_000L
-        SheetRow(PassIcons.Timer, "In an hour") { set(hour) }
-        SheetRow(PassIcons.Timer, "Tomorrow") { set(24 * hour) }
-        SheetRow(PassIcons.Timer, "In a week") { set(7 * 24 * hour) }
-        SheetRow(PassIcons.Timer, "In a month") { set(30 * 24 * hour) }
+        SheetRow(PassIcons.Timer, "1 saat içinde") { set(hour) }
+        SheetRow(PassIcons.Timer, "Yarın") { set(24 * hour) }
+        SheetRow(PassIcons.Timer, "1 hafta içinde") { set(7 * 24 * hour) }
+        SheetRow(PassIcons.Timer, "1 ay içinde") { set(30 * 24 * hour) }
     }
 }
 
@@ -1498,15 +1498,15 @@ private fun SendSheet(entry: Detail, onDismiss: () -> Unit) {
     val shell = LocalShell.current
     var sealed by remember { mutableStateOf<String?>(null) }
     var problem by remember { mutableStateOf<String?>(null) }
-    PassSheet(onDismiss, "Send to a device") {
+    PassSheet(onDismiss, "Bir cihaza gönder") {
         val shown = sealed
         if (shown != null) {
             com.wasimaster.wmpass.ui.parts.QrCode(shown, Modifier.padding(horizontal = 30.dp))
             Spacer(Modifier.height(14.dp))
-            Text("Scan this with the other device. It can be opened only there, once.", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Text("Bunu diğer cihazla taratın. Yalnızca orada ve bir kez açılabilir.", color = colors.textMid, style = MaterialTheme.typography.bodyMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
         } else {
             Text(
-                "Open WM Pass on the other device and go to Settings, then Sync and accounts, then Receive an item. It shows a code for you to scan. Nothing travels over a network.",
+                "Diğer cihazda WM Pass uygulamasını açın ve Ayarlar > Senkronizasyon ve hesaplar > Kayıt al yolunu izleyin. Taratmanız için bir kod gösterecektir. Hiçbir veri ağ üzerinden gitmez.",
                 color = colors.textMid,
                 style = MaterialTheme.typography.bodyLarge,
             )
@@ -1515,7 +1515,7 @@ private fun SendSheet(entry: Detail, onDismiss: () -> Unit) {
                 Text(it, color = colors.danger, style = MaterialTheme.typography.bodyMedium)
             }
             Spacer(Modifier.height(16.dp))
-            PrimaryButton("Scan its code", Modifier.fillMaxWidth(), icon = PassIcons.QrCodeScanner) {
+            PrimaryButton("Kodunu tara", Modifier.fillMaxWidth(), icon = PassIcons.QrCodeScanner) {
                 shell.scanTarget = { text ->
                     shell.launch {
                         try {
@@ -1527,7 +1527,7 @@ private fun SendSheet(entry: Detail, onDismiss: () -> Unit) {
                                 sealed = made
                                 shell.haptics.confirm()
                             } else {
-                                problem = "This item is too large for a code. Remove its long notes or use sync."
+                                problem = "Bu kayıt bir kod için çok büyük. Uzun notları kaldırın veya senkronizasyonu kullanın."
                             }
                         } catch (failure: com.wasimaster.wmpass.core.NativeFailure) {
                             problem = failure.message
