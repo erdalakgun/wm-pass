@@ -2,13 +2,26 @@
 <resources>
     <string name="tile_lock">Lock vault</string>
     <string name="tile_panic">Panic lock</string>
+
     <string name="widget_quick">Quick bar</string>
+    <string name="widget_quick_description">Quick access to search, add and lock</string>
     <string name="widget_status">Vault status</string>
+    <string name="widget_status_description">Shows whether your vault is locked or unlocked</string>
     <string name="widget_health">Health</string>
+    <string name="widget_health_description">Shows your vault security health summary</string>
     <string name="widget_backups">Backups</string>
+    <string name="widget_backups_description">Shows your latest backup status</string>
     <string name="widget_generator">Generator</string>
+    <string name="widget_generator_description">Generate a new password quickly</string>
     <string name="widget_codes">Codes</string>
+    <string name="widget_codes_description">Shows one-time codes while the vault is open</string>
     <string name="widget_favorites">Favorites</string>
+    <string name="widget_favorites_description">Shows your favorite items while the vault is open</string>
+
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_add">Add item</string>
+    <string name="shortcut_codes">Codes</string>
+    <string name="shortcut_generate">Generate</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_protection">Protection</string>
